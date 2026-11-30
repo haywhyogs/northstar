@@ -20,7 +20,7 @@ resource "azurerm_monitor_action_group" "oncall" {
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_worker_down" {
   name                = "alert-payments-dev-worker-down"
   display_name        = "payments-dev: worker is down"
-  description         = "No Running payments-worker pod in payments-dev. Payments will stay Pending until it's back. Runbook: docs/runbooks."
+  description         = "No Running payments-worker pod in payments-dev. Payments will stay Pending until it's back. Runbook: docs/runbooks/worker-down.md."
   resource_group_name = azurerm_resource_group.this.name
   location            = local.location
   scopes              = [module.monitoring.log_analytics_workspace_id]
@@ -57,6 +57,40 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_worker_down"
 
   action {
     action_groups = [azurerm_monitor_action_group.oncall.id]
+  }
+
+  tags = local.tags
+}
+
+# "Messages are in the dead-letter queue": a payment message failed too often (or expired) and was parked.
+# Each one is a payment stuck in Pending until someone fixes the cause and redrives it (docs/runbooks/dead-letter-redrive.md).
+# A metric alert (not a log query): Service Bus publishes this count every minute, so it's faster and needs no KQL.
+resource "azurerm_monitor_metric_alert" "payments_dead_letters" {
+  name                = "alert-payments-dev-dead-letters"
+  description         = "Dead-lettered messages on the payments queue in dev. Payments are stuck in Pending. Runbook: docs/runbooks/dead-letter-redrive.md."
+  resource_group_name = azurerm_resource_group.this.name
+  scopes              = [module.messaging.id]
+  severity            = 2 # payments stuck, but no data lost: the messages are kept for investigation
+  frequency           = "PT1M"
+  window_size         = "PT5M"
+  auto_mitigate       = true # resolves when the queue is empty again (after a redrive)
+
+  criteria {
+    metric_namespace = "Microsoft.ServiceBus/namespaces"
+    metric_name      = "DeadletteredMessages"
+    aggregation      = "Maximum"
+    operator         = "GreaterThan"
+    threshold        = 0
+
+    dimension {
+      name     = "EntityName" # the queue
+      operator = "Include"
+      values   = ["payments"]
+    }
+  }
+
+  action {
+    action_group_id = azurerm_monitor_action_group.oncall.id
   }
 
   tags = local.tags
