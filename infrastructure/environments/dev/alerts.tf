@@ -15,8 +15,8 @@ resource "azurerm_monitor_action_group" "oncall" {
   }
 }
 
-# "The payments worker is down": no Running worker pod in payments-dev in the last 10 minutes.
-# While the worker is down, payments stay Pending (the outbox keeps them safe), so a person must know.
+# "The payments worker is down": the latest Container insights snapshot of payments-dev has no Running worker pod.
+# Fires whether or not anyone is paying: while the worker is down, any payment stays Pending (the outbox keeps it safe).
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_worker_down" {
   name                = "alert-payments-dev-worker-down"
   display_name        = "payments-dev: worker is down"
@@ -27,14 +27,18 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_worker_down"
   severity            = 1 # 0 = critical ... 4 = verbose. Customer payments are delayed, so high.
 
   evaluation_frequency = "PT5M"  # run the query every 5 minutes
-  window_duration      = "PT10M" # look at the last 10 minutes (Container insights reports every 5)
+  window_duration      = "PT15M" # enough history to always contain the latest snapshot (Container insights reports every 5)
 
   criteria {
-    # summarize with no "by" always returns one row, even when no worker rows exist at all (scaled to 0 or deleted).
+    # Looks only at the LATEST snapshot. v1 counted "Running" over the whole 10-minute window, so rows from before the
+    # worker stopped kept it quiet for ~10 extra minutes (2026-11-30 test: email ~19 minutes after the stop).
+    # No data at all (agent broken, namespace empty) also returns running = 0 and fires: we want to know that too.
     query                   = <<-KQL
-      KubePodInventory
-      | where Namespace == "payments-dev" and Name startswith "payments-worker"
-      | summarize running = countif(PodStatus == "Running")
+      let pods = KubePodInventory | where Namespace == "payments-dev";
+      let latest = toscalar(pods | summarize max(TimeGenerated));
+      pods
+      | where TimeGenerated >= latest - 1m
+      | summarize running = countif(Name startswith "payments-worker" and PodStatus == "Running")
       | where running == 0
     KQL
     time_aggregation_method = "Count" # count the rows the query returns
