@@ -95,3 +95,55 @@ resource "azurerm_monitor_metric_alert" "payments_dead_letters" {
 
   tags = local.tags
 }
+
+# "A payment has been Pending too long": the customer-impact alert. It catches stuck payments whatever the cause (worker down,
+# database or Service Bus problem, a bug), unlike the worker-down alert, which watches one component.
+# How: the API logs "payment accepted" and the worker logs "payment completed" (or "already completed"), both with the payment_id.
+# A payment accepted 10+ minutes ago with no completion line is stuck. (10 minutes, not less: logs take a few minutes to arrive,
+# and a normal payment completes in seconds.)
+# Limit: it sees the last hour of logs, so a payment stuck for over an hour drops out. Production would alert on a "pending
+# payments" metric from the database instead.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_pending_too_long" {
+  name                = "alert-payments-dev-pending-too-long"
+  display_name        = "payments-dev: payment pending over 10 minutes"
+  description         = "A payment was accepted 10+ minutes ago and hasn't completed. Customers are affected. Runbooks: docs/runbooks/worker-down.md, docs/runbooks/dead-letter-redrive.md."
+  resource_group_name = azurerm_resource_group.this.name
+  location            = local.location
+  scopes              = [module.monitoring.log_analytics_workspace_id]
+  severity            = 1 # customers' money is in flight
+
+  evaluation_frequency = "PT5M"
+  window_duration      = "PT1H"
+
+  criteria {
+    # Tested by hand first (az monitor log-analytics query) before going into Terraform.
+    query                   = <<-KQL
+      let logs = ContainerLogV2 | where PodNamespace == "payments-dev";
+      let accepted = logs
+          | where ContainerName == "api" and tostring(LogMessage.message) == "payment accepted"
+          | project acceptedAt = TimeGenerated, paymentId = tostring(LogMessage.payment_id);
+      let completed = logs
+          | where ContainerName == "worker" and tostring(LogMessage.message) in ("payment completed", "payment already completed")
+          | project paymentId = tostring(LogMessage.payment_id);
+      accepted
+      | where acceptedAt < ago(10m)
+      | join kind=leftanti completed on paymentId
+    KQL
+    time_aggregation_method = "Count" # each row = one stuck payment
+    operator                = "GreaterThan"
+    threshold               = 0
+
+    failing_periods {
+      minimum_failing_periods_to_trigger_alert = 1
+      number_of_evaluation_periods             = 1
+    }
+  }
+
+  auto_mitigation_enabled = true
+
+  action {
+    action_groups = [azurerm_monitor_action_group.oncall.id]
+  }
+
+  tags = local.tags
+}
