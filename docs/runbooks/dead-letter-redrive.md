@@ -1,7 +1,7 @@
 # Runbook: payments stuck in the dead-letter queue
 
 **Symptom:** a payment stays `pending`; the sender was debited but the recipient wasn't credited.
-**Alert (planned):** dead-letter message count > 0 on the `payments` queue.
+**Alert:** `alert-payments-dev-dead-letters` (Sev 2): dead-letter message count > 0 on the `payments` queue (Azure Monitor metric, checked every minute).
 
 ## 1. Find out why messages were dead-lettered
 ```bash
