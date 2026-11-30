@@ -1,5 +1,10 @@
 # aks module: changelog
 
+## v1.3.1
+- Fix: on a fresh build, Azure rejected the data collection rule ("InvalidPayload") because it was created seconds after
+  its brand-new Log Analytics workspace. The rule now waits for the cluster, by which time the workspace is ready.
+  No change for existing environments.
+
 ## v1.3.0
 - Fix: v1.2.0 failed to plan on a fresh build ("Invalid count argument"), because whether to create the data collection
   rule depended on the workspace ID, which isn't known until the workspace is created.

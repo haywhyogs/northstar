@@ -100,6 +100,11 @@ resource "azurerm_monitor_data_collection_rule" "container_insights" {
   description         = "Container insights for aks-${var.name}"
   tags                = var.tags
 
+  # Create the rule only after the cluster (5+ minutes). On a fresh build, a rule created seconds after its brand-new
+  # workspace is rejected with "InvalidPayload: Data collection rule is invalid" (seen on 2026-11-26 and 2026-11-30);
+  # by the time the cluster exists, the workspace is ready.
+  depends_on = [azurerm_kubernetes_cluster.this]
+
   destinations {
     log_analytics {
       workspace_resource_id = var.log_analytics_workspace_id
