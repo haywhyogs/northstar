@@ -33,11 +33,13 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_worker_down"
     # Looks only at the LATEST snapshot. v1 counted "Running" over the whole 10-minute window, so rows from before the
     # worker stopped kept it quiet for ~10 extra minutes (2026-11-30 test: email ~19 minutes after the stop).
     # No data at all (agent broken, namespace empty) also returns running = 0 and fires: we want to know that too.
+    # Not "latest": Azure's KQL parser rejects it as a name ("could not be parsed at 'latest'"), most likely a reserved word.
+    # Test any change by hand first (az monitor log-analytics query); Terraform doesn't check KQL, only Azure does.
     query                   = <<-KQL
       let pods = KubePodInventory | where Namespace == "payments-dev";
-      let latest = toscalar(pods | summarize max(TimeGenerated));
+      let lastSnapshot = toscalar(pods | summarize max(TimeGenerated));
       pods
-      | where TimeGenerated >= latest - 1m
+      | where TimeGenerated >= lastSnapshot - 1m
       | summarize running = countif(Name startswith "payments-worker" and PodStatus == "Running")
       | where running == 0
     KQL
