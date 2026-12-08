@@ -18,6 +18,11 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # The Python version is a decision (pyproject.toml says 3.12), not a routine update. Docker tags make 3.12 -> 3.15
+      # look like a "minor" bump, which broke the backend build on 2026-12-08. Security patches still arrive as rebuilt
+      # 3.12-slim images; moving Python is planned work (pyproject, uv.lock, CI and this rule together).
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: uv # Python libraries (uv.lock)
     directory: /apps/payments/backend
     schedule:
