@@ -32,7 +32,7 @@ x-backend: &backend
 services:
   sqlserver:
     # Pinned version (never just "latest") so everyone gets the same database engine.
-    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+    image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
     # SQL Server images are built for Intel (amd64) only. On Apple Silicon, Docker Desktop runs them via Rosetta.
     platform: linux/amd64
     environment:
@@ -56,7 +56,7 @@ services:
   db-init:
     # One-off job: create our application database if it doesn't exist, then exit.
     # (In Kubernetes this pattern becomes a Job.)
-    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+    image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
     platform: linux/amd64
     depends_on:
       sqlserver:

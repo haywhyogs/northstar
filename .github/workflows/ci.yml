@@ -79,7 +79,7 @@ jobs:
         run: |
           docker run -d --name sqlserver -p 1433:1433 \
             -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$DB_PASSWORD" \
-            mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+            mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
           for i in $(seq 1 30); do
             if docker exec sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -b \
                  -Q "IF DB_ID('northstar') IS NULL CREATE DATABASE northstar;" >/dev/null 2>&1; then
@@ -181,10 +181,32 @@ jobs:
           # so any NEW high or critical misconfiguration now fails the PR.
           exit-code: "1"
 
+  # ---------- 6. Images: both Dockerfiles must still build ----------
+  # Unit and integration tests run on the runner's own Python, so they can't catch a broken Dockerfile.
+  # 2026-12-08: Dependabot moved the base image from Python 3.12 to 3.15, every test passed, and the deploy then failed
+  # ("No interpreter found for Python ==3.12.*"). Building here (no push, no Azure) catches that in the PR.
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, web]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build (not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/payments/${{ matrix.image }}
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }} # shares the deploy workflow's layer cache
+
   # ---------- One check to require in the branch ruleset ----------
   ci-passed:
     if: always()
-    needs: [backend-unit, backend-integration, web, terraform, security]
+    needs: [backend-unit, backend-integration, web, terraform, security, images]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any CI job failed or was cancelled
