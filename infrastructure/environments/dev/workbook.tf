@@ -129,14 +129,17 @@ resource "azurerm_application_insights_workbook" "ops" {
           name        = "tile-${i}"
           customWidth = tile.width
           content = {
-            version       = "KqlItem/1.0"
-            title         = tile.title
-            query         = tile.query
-            queryType     = 0 # Log Analytics
-            resourceType  = "microsoft.operationalinsights/workspaces"
-            visualization = tile.chart
-            size          = 0
-            timeContext   = { durationMs = 86400000 } # 24 hours
+            version      = "KqlItem/1.0"
+            title        = tile.title
+            query        = tile.query
+            queryType    = 0 # Log Analytics
+            resourceType = "microsoft.operationalinsights/workspaces"
+            # Which workspace each tile queries. Needed for a workbook listed under "azure monitor": without it every tile
+            # says "No Log Analytics workspace resources are selected" (fallbackResourceIds alone isn't enough).
+            crossComponentResources = [local.workspace_id_lower]
+            visualization           = tile.chart
+            size                    = 0
+            timeContext             = { durationMs = 86400000 } # 24 hours
           }
         }
       ]
