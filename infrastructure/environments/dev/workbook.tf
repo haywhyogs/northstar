@@ -100,9 +100,11 @@ resource "azurerm_application_insights_workbook" "ops" {
   resource_group_name = azurerm_resource_group.this.name
   location            = local.location
   display_name        = "payments-dev operations"
-  source_id           = local.workspace_id_lower
-  category            = "workbook"
-  tags                = local.tags
+  # "azure monitor" = listed in Monitor → Workbooks. (Set to the workspace ID, it only showed under the workspace's own
+  # Workbooks page, which is hard to find.) The queries still read the workspace, via fallbackResourceIds below.
+  source_id = "azure monitor"
+  category  = "workbook"
+  tags      = local.tags
 
   data_json = jsonencode({
     version = "Notebook/1.0"
