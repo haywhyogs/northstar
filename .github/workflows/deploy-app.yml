@@ -1,30 +1,31 @@
-# CD: after a merge to main, build the images ONCE, then promote the same images dev -> (approval) -> staging.
-#   build ──► deploy payments-dev (automatic) ──► smoke test ──► ⏸ reviewer approves ──► deploy payments-staging ──► smoke test
-# Azure sign-in is OIDC: no secret is stored anywhere (ADR-0011).
-name: deploy
+# The platform's ONE deploy pipeline, reused by every application team (a "reusable workflow").
+# A team calls it from a small workflow of its own (see deploy-payments.yml) with its app name, its images and its
+# smoke-test address. Every app gets the same steps and the same controls:
+#   build once ──► scan ──► push ──► deploy <app>-dev (automatic) ──► smoke test
+#                                    ──► ⏸ reviewer approves ──► deploy <app>-staging (same images) ──► smoke test
+# Azure sign-in is OIDC: no secret is stored anywhere (ADR-0011). The pipeline can only write to namespaces the platform
+# has granted it (infrastructure/environments/dev/main.tf, local.pipeline_namespaces).
+name: deploy-app
 
 on:
-  push:
-    branches: [main]
-    paths: # only when something that affects the running app changes
-      - apps/payments/**
-      - infrastructure/scripts/**
-      - .github/workflows/deploy.yml
-  workflow_dispatch: {} # "Run workflow" button: redeploy after dev is rebuilt
-
-# One deployment at a time, and never cancel one halfway through.
-concurrency:
-  group: deploy-main
-  cancel-in-progress: false
-
-permissions:
-  contents: read
-  id-token: write # lets the job ask GitHub for an OIDC token (to swap for an Azure token)
+  workflow_call:
+    inputs:
+      app:
+        description: The app's folder under apps/ and its namespace prefix, e.g. payments → payments-dev, payments-staging
+        type: string
+        required: true
+      images:
+        description: 'JSON list of image folders under apps/<app>/, each with a Dockerfile, e.g. ["backend","web"]'
+        type: string
+        required: true
+      smoke-url:
+        description: In-cluster address the smoke test calls, e.g. http://payments-web:8080/api/health/ready
+        type: string
+        required: true
 
 env:
   RESOURCE_GROUP: rg-northstar-dev
-  CLUSTER: aks-northstar-dev
-  APP: payments
+  APP: ${{ inputs.app }}
   TAG: ${{ github.sha }} # every image is tagged with the commit it was built from
 
 jobs:
@@ -51,18 +52,18 @@ jobs:
             echo "::notice::Dev is not running, so nothing was deployed. After rebuilding dev, use 'Run workflow'."
           fi
 
-  # ---------- Build once: both images, scanned, pushed with the commit SHA ----------
+  # ---------- Build once: every image of the app, scanned, pushed with the commit SHA ----------
   build:
     needs: platform
     if: needs.platform.outputs.up == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: false # if one image fails its scan, still finish (and report on) the other
-      matrix: # the two images build in parallel
-        image: [backend, web]
+      fail-fast: false # if one image fails its scan, still finish (and report on) the others
+      matrix:
+        image: ${{ fromJSON(inputs.images) }} # the images build in parallel
     env:
-      IMAGE: ${{ needs.platform.outputs.registry }}/payments-${{ matrix.image }}:${{ github.sha }}
+      IMAGE: ${{ needs.platform.outputs.registry }}/${{ inputs.app }}-${{ matrix.image }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
       - uses: azure/login@v3
@@ -76,13 +77,13 @@ jobs:
       - name: Build
         uses: docker/build-push-action@v7
         with:
-          context: apps/payments/${{ matrix.image }}
+          context: apps/${{ inputs.app }}/${{ matrix.image }}
           platforms: linux/amd64
           tags: ${{ env.IMAGE }}
           load: true # keep it on the runner so it can be scanned BEFORE it's pushed
-          # Layer cache between runs: unchanged layers (e.g. dependencies) aren't rebuilt.
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          # Layer cache between runs (shared with CI's image build): unchanged layers aren't rebuilt.
+          cache-from: type=gha,scope=${{ inputs.app }}-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.app }}-${{ matrix.image }}
       - name: Scan the image (block on fixable critical vulnerabilities)
         uses: aquasecurity/trivy-action@v0.36.0
         env:
@@ -95,7 +96,7 @@ jobs:
       - name: Push
         run: docker push "$IMAGE"
 
-  # ---------- Deploy to payments-dev: automatic ----------
+  # ---------- Deploy to <app>-dev: automatic ----------
   deploy-dev:
     needs: build
     runs-on: ubuntu-latest
@@ -111,9 +112,9 @@ jobs:
       - name: Deploy
         run: infrastructure/scripts/deploy-workload.sh "$APP" dev "$TAG"
       - name: Smoke test
-        run: infrastructure/scripts/smoke-test.sh "$APP" dev
+        run: infrastructure/scripts/smoke-test.sh "$APP" dev "${{ inputs.smoke-url }}"
 
-  # ---------- Deploy the SAME images to payments-staging: waits for the reviewer's approval ----------
+  # ---------- Deploy the SAME images to <app>-staging: waits for the reviewer's approval ----------
   deploy-staging:
     needs: deploy-dev
     runs-on: ubuntu-latest
@@ -129,4 +130,4 @@ jobs:
       - name: Deploy
         run: infrastructure/scripts/deploy-workload.sh "$APP" staging "$TAG"
       - name: Smoke test
-        run: infrastructure/scripts/smoke-test.sh "$APP" staging
+        run: infrastructure/scripts/smoke-test.sh "$APP" staging "${{ inputs.smoke-url }}"

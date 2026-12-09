@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Smoke test: one real request through the whole chain, from INSIDE the namespace:
-#   web (nginx) -> payments-api -> database (private endpoint, workload identity).
-#   infrastructure/scripts/smoke-test.sh payments dev
-# Passes only if /api/health/ready answers 200. Runs a short-lived curl pod that meets the "restricted" policy.
+# Smoke test: one real request from INSIDE the namespace, to the address the app's team chose, e.g. for payments
+#   web (nginx) -> payments-api -> database (private endpoint, workload identity):
+#   infrastructure/scripts/smoke-test.sh payments dev http://payments-web:8080/api/health/ready
+# Passes only if the address answers 2xx. Runs a short-lived curl pod that meets the "restricted" policy.
 set -euo pipefail
 
-app="${1:?usage: smoke-test.sh <app> <env>}"
-env="${2:?usage: smoke-test.sh <app> <env>}"
+usage="usage: smoke-test.sh <app> <env> <in-cluster-url>"
+app="${1:?$usage}"
+env="${2:?$usage}"
+url="${3:?$usage}"
 namespace="${app}-${env}"
-url="http://${app}-web:8080/api/health/ready"
 
 overrides='{
   "spec": {

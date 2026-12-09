@@ -201,7 +201,7 @@ jobs:
           context: apps/payments/${{ matrix.image }}
           platforms: linux/amd64
           push: false
-          cache-from: type=gha,scope=${{ matrix.image }} # shares the deploy workflow's layer cache
+          cache-from: type=gha,scope=payments-${{ matrix.image }} # shares the deploy pipeline's layer cache
 
   # ---------- One check to require in the branch ruleset ----------
   ci-passed:
