@@ -1,0 +1,31 @@
+# The payments team's deploy: a few lines that call the platform's shared pipeline (deploy-app.yml).
+# Runs after a merge to main that changes the payments app (or the shared deploy pieces), or by hand ("Run workflow").
+name: deploy-payments
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/payments/**
+      - infrastructure/scripts/**
+      - .github/workflows/deploy-app.yml
+      - .github/workflows/deploy-payments.yml
+      - .github/actions/connect-to-platform/**
+  workflow_dispatch: {} # "Run workflow" button: redeploy after dev is rebuilt
+
+# One payments deployment at a time, and never cancel one halfway through. (Other apps deploy independently.)
+concurrency:
+  group: deploy-payments
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # lets the shared pipeline ask GitHub for an OIDC token (to swap for an Azure token)
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-app.yml
+    with:
+      app: payments
+      images: '["backend", "web"]'
+      smoke-url: http://payments-web:8080/api/health/ready # web (nginx) → api → database: the whole chain

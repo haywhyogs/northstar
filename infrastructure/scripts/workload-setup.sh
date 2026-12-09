@@ -2,13 +2,14 @@
 # One-off setup for a workload slice after `terraform apply` (ADR-0010). Safe to run again: it skips what's done.
 #   1. Creates the Kubernetes namespace (the platform owns namespaces; the pipeline can't create them).
 #   2. Adds the slice's identity to its database's user list (CREATE USER ... FROM EXTERNAL PROVIDER).
-#   3. Stores a random JWT signing key in the slice's Key Vault, if none exists yet.
+#   3. Stores a random value in the slice's Key Vault for each secret named in apps/<app>/generated-secrets.txt
+#      (one name per line, e.g. jwt-signing-key), if it doesn't exist yet. No file = no secrets.
 #
 # Run from anywhere (it finds the platform folder itself), while operator_ip is set and kubectl is connected:
 #   ~/Desktop/Northstar/infrastructure/scripts/workload-setup.sh payments dev
 #   ~/Desktop/Northstar/infrastructure/scripts/workload-setup.sh payments staging
 # PLATFORM picks the Terraform folder to read (default dev), like deploy-workload.sh.
-# Needs: az (logged in as the SQL Entra admin), terraform, jq, kubectl, openssl, go-sqlcmd (`brew install sqlcmd`).
+# Needs: az (logged in as the SQL Entra admin), terraform, jq, kubectl, openssl (only with generated-secrets.txt), go-sqlcmd (`brew install sqlcmd`).
 # Secrets are never printed or written to disk.
 set -euo pipefail
 
@@ -17,7 +18,8 @@ env="${2:?usage: workload-setup.sh <app> <env>   e.g. payments dev}"
 namespace="${app}-${env}"
 
 # Read Terraform outputs from the platform folder, wherever this script is called from.
-cd "$(dirname "$0")/../environments/${PLATFORM:-dev}"
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "${repo_root}/infrastructure/environments/${PLATFORM:-dev}"
 
 # go-sqlcmd (supports Entra sign-in). The older mssql-tools18 sqlcmd may come first on PATH, so use Homebrew's path.
 sqlcmd="$(brew --prefix sqlcmd 2>/dev/null)/bin/sqlcmd"
@@ -77,13 +79,20 @@ else
   echo "   granted"
 fi
 
-echo "== 3/3 JWT signing key in ${vault}"
-if az keyvault secret show --vault-name "$vault" --name jwt-signing-key --query name -o tsv >/dev/null 2>&1; then
-  echo "   already stored, skipping"
+echo "== 3/3 Generated secrets in ${vault}"
+secrets_file="${repo_root}/apps/${app}/generated-secrets.txt"
+if [[ ! -f "$secrets_file" ]]; then
+  echo "   none (no apps/${app}/generated-secrets.txt)"
 else
-  az keyvault secret set --vault-name "$vault" --name jwt-signing-key \
-    --value "$(openssl rand -base64 48)" --output none
-  echo "   stored"
+  while read -r secret; do
+    [[ -z "$secret" || "$secret" == \#* ]] && continue
+    if az keyvault secret show --vault-name "$vault" --name "$secret" --query name -o tsv >/dev/null 2>&1; then
+      echo "   ${secret}: already stored, skipping"
+    else
+      az keyvault secret set --vault-name "$vault" --name "$secret" --value "$(openssl rand -base64 48)" --output none
+      echo "   ${secret}: stored"
+    fi
+  done < "$secrets_file"
 fi
 
 echo "Done: ${namespace}."

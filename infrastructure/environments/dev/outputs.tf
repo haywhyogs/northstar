@@ -36,7 +36,7 @@ output "workloads" {
       identity_client_id = workload.identity_client_id
       identity_name      = workload.identity_name
       database_name      = workload.database_name
-      queue              = workload.queue_names[0]
+      queue              = try(workload.queue_names[0], "") # "" = the app has no queue
       key_vault_name     = workload.key_vault_name
       database_grant_sql = workload.database_grant_sql
     }
