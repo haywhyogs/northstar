@@ -165,7 +165,7 @@ module "fx_rates" {
   oidc_issuer_url            = module.aks.oidc_issuer_url
   sql_server_id              = module.database.id
   servicebus_namespace_id    = module.messaging.id
-  key_vault_name             = "kv-payments-dev-${random_string.suffix.result}"
+  key_vault_name             = "kv-fx-rates-dev-${random_string.suffix.result}"
   private_endpoint_subnet_id = module.networking.private_endpoints_subnet_id
   key_vault_dns_zone_id      = module.networking.private_dns_zone_ids["key_vault"]
   operator_object_id         = data.azurerm_client_config.current.object_id
