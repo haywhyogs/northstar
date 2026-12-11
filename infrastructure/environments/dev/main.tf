@@ -155,6 +155,47 @@ module "payments_staging" {
   tags                       = local.tags
 }
 
+module "fx_rates" {
+  source = "git::https://github.com/haywhyogs/northstar.git//infrastructure/modules/workload?ref=modules/workload/v1.1.0"
+
+  app                        = "fx-rates"
+  environment                = local.environment
+  resource_group_name        = azurerm_resource_group.this.name
+  location                   = local.location
+  oidc_issuer_url            = module.aks.oidc_issuer_url
+  sql_server_id              = module.database.id
+  servicebus_namespace_id    = module.messaging.id
+  key_vault_name             = "kv-payments-dev-${random_string.suffix.result}"
+  private_endpoint_subnet_id = module.networking.private_endpoints_subnet_id
+  key_vault_dns_zone_id      = module.networking.private_dns_zone_ids["key_vault"]
+  operator_object_id         = data.azurerm_client_config.current.object_id
+  operator_ip                = var.operator_ip
+  tags                       = local.tags
+  queues                     = []
+}
+
+# The fx_rates team's staging slice: same cluster and servers, its own namespace, identity, database, and
+# Key Vault (ADR-0004). Deploying here needs the reviewer's approval in GitHub.
+module "fx_rates_staging" {
+  source = "git::https://github.com/haywhyogs/northstar.git//infrastructure/modules/workload?ref=modules/workload/v1.1.0"
+
+  app                        = "fx-rates"
+  environment                = "staging"
+  database_name              = "fx-rates-staging"
+  resource_group_name        = azurerm_resource_group.this.name
+  location                   = local.location
+  oidc_issuer_url            = module.aks.oidc_issuer_url
+  sql_server_id              = module.database.id
+  servicebus_namespace_id    = module.messaging.id
+  key_vault_name             = "kv-fx-rates-stg-${random_string.suffix.result}"
+  private_endpoint_subnet_id = module.networking.private_endpoints_subnet_id
+  key_vault_dns_zone_id      = module.networking.private_dns_zone_ids["key_vault"]
+  operator_object_id         = data.azurerm_client_config.current.object_id
+  operator_ip                = var.operator_ip
+  tags                       = local.tags
+  queues                     = []
+}
+
 # ---------- What the CI/CD pipeline may do in dev (ADR-0011) ----------
 # The identity itself lives in the bootstrap (it survives rebuilds); its rights are recreated with dev.
 data "azurerm_user_assigned_identity" "github" {
@@ -162,9 +203,10 @@ data "azurerm_user_assigned_identity" "github" {
   resource_group_name = "rg-northstar-tfstate"
 }
 
+
 locals {
   # Namespaces the pipeline deploys into. It can't touch kube-system or other teams' namespaces.
-  pipeline_namespaces = ["payments-dev", "payments-staging"]
+  pipeline_namespaces = ["payments-dev", "payments-staging", "fx-rates-dev", "fx-rates-staging"]
 }
 
 # See the dev resources' names and settings (read-only), e.g. "is dev running?" and "what's the registry called?".

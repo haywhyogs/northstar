@@ -32,6 +32,8 @@ output "workloads" {
     for namespace, workload in {
       "payments-dev"     = module.payments
       "payments-staging" = module.payments_staging
+      "fx-rates-dev"     = module.fx_rates
+      "fx-rates-staging" = module.fx_rates_staging
       } : namespace => {
       identity_client_id = workload.identity_client_id
       identity_name      = workload.identity_name
