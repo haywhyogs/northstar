@@ -182,7 +182,6 @@ module "payments_fx_rates" {
   app                        = "fx_rates"
   environment                = "staging"
   database_name              = "fx_rates-staging"
-  queues                     = ["fx_rates-staging"]
   resource_group_name        = azurerm_resource_group.this.name
   location                   = local.location
   oidc_issuer_url            = module.aks.oidc_issuer_url
@@ -203,6 +202,7 @@ data "azurerm_user_assigned_identity" "github" {
   name                = "id-northstar-github"
   resource_group_name = "rg-northstar-tfstate"
 }
+
 
 locals {
   # Namespaces the pipeline deploys into. It can't touch kube-system or other teams' namespaces.
