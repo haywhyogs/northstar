@@ -158,7 +158,7 @@ module "payments_staging" {
 module "fx_rates" {
   source = "git::https://github.com/haywhyogs/northstar.git//infrastructure/modules/workload?ref=modules/workload/v1.1.0"
 
-  app                        = "fx_rates"
+  app                        = "fx-rates"
   environment                = local.environment
   resource_group_name        = azurerm_resource_group.this.name
   location                   = local.location
@@ -174,20 +174,20 @@ module "fx_rates" {
   queues                     = []
 }
 
-# The fx_rates team's staging slice: same cluster and servers, its own namespace, identity, database, queue and
+# The fx_rates team's staging slice: same cluster and servers, its own namespace, identity, database, and
 # Key Vault (ADR-0004). Deploying here needs the reviewer's approval in GitHub.
-module "payments_fx_rates" {
+module "fx_rates_staging" {
   source = "git::https://github.com/haywhyogs/northstar.git//infrastructure/modules/workload?ref=modules/workload/v1.1.0"
 
-  app                        = "fx_rates"
+  app                        = "fx-rates"
   environment                = "staging"
-  database_name              = "fx_rates-staging"
+  database_name              = "fx-rates-staging"
   resource_group_name        = azurerm_resource_group.this.name
   location                   = local.location
   oidc_issuer_url            = module.aks.oidc_issuer_url
   sql_server_id              = module.database.id
   servicebus_namespace_id    = module.messaging.id
-  key_vault_name             = "kv-fx_rates-stg-${random_string.suffix.result}"
+  key_vault_name             = "kv-fx-rates-stg-${random_string.suffix.result}"
   private_endpoint_subnet_id = module.networking.private_endpoints_subnet_id
   key_vault_dns_zone_id      = module.networking.private_dns_zone_ids["key_vault"]
   operator_object_id         = data.azurerm_client_config.current.object_id
