@@ -1,0 +1,43 @@
+# fx-rates in dev = the base + this environment's Azure addresses and image version.
+# platform.env and deploy.env are written by infrastructure/scripts/deploy-workload.sh at deploy time (git-ignored).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: fx-rates-dev
+
+resources:
+  - ../../base
+
+configMapGenerator:
+  # Azure addresses: DB_SERVER, DB_NAME, KEY_VAULT_URI (added to the base's settings)
+  - name: fx-rates-config
+    behavior: merge
+    envs:
+      - platform.env
+  # Deploy-time values: the identity's client ID and the image reference
+  - name: fx-rates-deploy
+    envs:
+      - deploy.env
+
+# Copy the deploy-time values into the right places.
+replacements:
+  - source:
+      kind: ConfigMap
+      name: fx-rates-deploy
+      fieldPath: data.IDENTITY_CLIENT_ID
+    targets:
+      - select:
+          kind: ServiceAccount
+          name: fx-rates
+        fieldPaths:
+          - metadata.annotations.[azure.workload.identity/client-id]
+  - source:
+      kind: ConfigMap
+      name: fx-rates-deploy
+      fieldPath: data.API_IMAGE
+    targets:
+      - select:
+          kind: Deployment
+          name: fx-rates-api
+        fieldPaths:
+          - spec.template.spec.containers.[name=api].image

@@ -1,0 +1,21 @@
+# fx-rates (Markets team)
+
+A tiny read-only API that serves **synthetic** exchange rates from its own Azure SQL database. It's the second
+workload on the Northstar platform, onboarded by following only [docs/onboarding](../../docs/onboarding/README.md).
+
+| | |
+|---|---|
+| Image folder | `api/` → image `fx-rates-api` |
+| Port | `8000` |
+| Health | `/health/live` (process up), `/health/ready` (database reachable; creates and seeds the table on first success) |
+| Endpoints | `GET /rates`, `GET /rates/{base}/{quote}` (e.g. `/rates/USD/CAD`) |
+| Settings | `DB_AUTH=entra`, `DB_SERVER`, `DB_PORT`, `DB_NAME`, `LOG_LEVEL` |
+| Azure access | workload identity → its own database (no queue, no secrets) |
+
+The rates are fixed demo values, and every answer says `"synthetic": true`.
+
+Run the tests locally (in-memory SQLite, no Azure):
+
+```bash
+cd apps/fx-rates/api && uv run pytest
+```

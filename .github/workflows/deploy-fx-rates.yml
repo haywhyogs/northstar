@@ -1,0 +1,27 @@
+# The Markets team's deploy: calls the platform's shared pipeline (deploy-app.yml).
+name: deploy-fx-rates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/fx-rates/**
+      - .github/workflows/deploy-fx-rates.yml
+  workflow_dispatch: {} # "Run workflow" button: redeploy after dev is rebuilt
+
+# One fx-rates deployment at a time; never cancel one halfway through.
+concurrency:
+  group: deploy-fx-rates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # lets the pipeline get an OIDC token to sign in to Azure (no stored secret)
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-app.yml
+    with:
+      app: fx-rates
+      images: '["api"]'
+      smoke-url: http://fx-rates-api:8000/health/ready

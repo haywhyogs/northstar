@@ -1,0 +1,21 @@
+# fx-rates: the parts that are the same in every environment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: fx-rates
+    includeSelectors: false
+
+resources:
+  - serviceaccount.yaml
+  - api/deployment.yaml
+  - api/service.yaml
+
+# Settings that are the same everywhere. Addresses, not secrets.
+configMapGenerator:
+  - name: fx-rates-config
+    literals:
+      - DB_AUTH=entra
+      - DB_PORT=1433
+      - LOG_LEVEL=INFO

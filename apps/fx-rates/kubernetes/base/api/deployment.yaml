@@ -1,0 +1,59 @@
+# The fx-rates API: one pod running the image built from apps/fx-rates/api.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fx-rates-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fx-rates-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fx-rates-api
+        azure.workload.identity/use: "true" # inject the Azure identity into this pod
+    spec:
+      serviceAccountName: fx-rates
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: fx-rates-api # replaced per environment: <registry>/fx-rates-api:<git-sha>
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: fx-rates-config
+          readinessProbe: # ready = database reachable; until then the Service sends it no traffic
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe: # live = process not stuck; if this fails, Kubernetes restarts the container
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: # what the scheduler reserves on a node (keep small: the cluster is shared)
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
