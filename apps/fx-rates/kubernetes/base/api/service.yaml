@@ -1,0 +1,12 @@
+# A stable in-cluster address for the API: http://fx-rates-api:8000 (only reachable inside the cluster).
+apiVersion: v1
+kind: Service
+metadata:
+  name: fx-rates-api
+spec:
+  selector:
+    app.kubernetes.io/name: fx-rates-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

@@ -12,7 +12,7 @@ flowchart TB
   end
 
   subgraph L2["2 · Delivery platform: GitHub Actions"]
-    CHK["Parallel checks<br/>tests · terraform plan · scans"] --> BLD["Build image once<br/>tag = commit SHA"]
+    CHK["CI checks (parallel)<br/>tests · terraform fmt/validate · scans · image builds"] --> BLD["Build image once<br/>tag = commit SHA"]
     BLD --> PUSH[Push to ACR]
     PUSH --> DEV["Deploy to *-dev<br/>+ smoke tests"]
     DEV --> GATE{{"Manual approval<br/>(reviewer)"}}
@@ -27,10 +27,13 @@ flowchart TB
 
   subgraph L4["4 · Workloads and operations"]
     APP["payments: web · api · worker<br/>fx-rates: api"]
-    MON["Azure Monitor · Log Analytics<br/>App Insights · alerts · workbook"]
+    MON["Container insights · Log Analytics<br/>3 alerts · ops workbook"]
   end
 
+  TF["Terraform plan → review → apply<br/>(operator, after merge)"]
   PR --> CHK
+  PR -. infra changes .-> TF
+  TF --> AKS
   L2 -. "no stored secrets" .-> OIDC
   PUSH --> ACR
   STG --> AKS
@@ -40,44 +43,60 @@ flowchart TB
 
 ## 2. Azure foundation (budget version: ADR-0001, ADR-0004)
 
+One platform is applied (the `dev` folder). It hosts **four slices**: payments and fx-rates, each in dev and staging.
+Shared pieces are the expensive engine that holds no team's data; each slice owns its identity, database, Key Vault
+(and queues), so one team can't reach another's data.
+
 ```mermaid
 flowchart LR
-  U[Browser] -->|HTTPS| ING[Ingress]
-  subgraph RG["Resource group · rg-northstar-dev · Canada Central"]
+  OP["Operator laptop<br/>kubectl port-forward"] --> WEB
+  GH["GitHub Actions<br/>OIDC, no secrets"] -->|"deploy into listed namespaces only"| AKS
+  GH -->|AcrPush| ACR
+  subgraph RG["rg-northstar-dev · Canada Central"]
     subgraph VNet["VNet"]
       subgraph AKSsub["AKS subnet"]
-        subgraph AKS["AKS cluster (1 small node)"]
-          ING
-          subgraph NS1["ns: payments-dev / payments-staging"]
-            WEB[web] --- API[api] --- DSP[dispatcher] --- WRK[worker]
+        subgraph AKS["AKS cluster · 2 nodes · Entra ID + Azure RBAC"]
+          subgraph NS1["ns: payments-dev · payments-staging"]
+            WEB[web] --> API[api]
+            DSP[dispatcher]
+            WRK[worker]
           end
-          subgraph NS2["ns: fx-rates-dev / fx-rates-staging"]
+          subgraph NS2["ns: fx-rates-dev · fx-rates-staging"]
             FX[fx-rates api]
           end
+          AMA["monitoring agents<br/>(Container insights)"]
         end
       end
       subgraph PEsub["Private endpoint subnet"]
         PESQL([SQL private endpoint])
-        PEKV([Key Vault private endpoint])
+        PEKV([Key Vault private endpoints · one per slice])
       end
     end
     DNS["Private DNS zones<br/>privatelink.database.windows.net<br/>privatelink.vaultcore.azure.net"]
-    SQL[(Azure SQL Database<br/>free offer)]
-    KV[Key Vault]
-    SB[["Service Bus (Basic)<br/>public endpoint · Entra-only"]]
+    subgraph SQLS["Azure SQL server (shared, serverless free offer)"]
+      DBP[(payments · payments-staging)]
+      DBF[(fx-rates · fx-rates-staging)]
+    end
+    KV["Key Vaults<br/>one per slice"]
+    SB[["Service Bus (Basic)<br/>queues: payments, payments-staging<br/>public endpoint · Entra-only"]]
     ACR[("ACR (Basic)<br/>public endpoint · Entra-only")]
-    LAW[Log Analytics + App Insights]
+    LAW["Log Analytics<br/>alerts → email · workbook"]
   end
-  PESQL --- SQL
+  PESQL --- SQLS
   PEKV --- KV
   VNet -. resolves via .- DNS
   API --> PESQL
   WRK --> PESQL
-  DSP --> SB --> WRK
+  FX --> PESQL
   API -. workload identity .-> PEKV
+  DSP --> SB --> WRK
   AKS -. AcrPull .-> ACR
-  AKS -. logs/metrics .-> LAW
+  AMA -. logs + pod status .-> LAW
 ```
+
+| Shared (platform team) | Per slice (team × environment) |
+|---|---|
+| AKS cluster and nodes, VNet + private DNS, SQL **server**, Service Bus **namespace**, ACR, Log Analytics, the deploy pipeline | Kubernetes namespace, managed identity (workload identity), **database**, queues (optional), **Key Vault** |
 
 **Why SQL and Key Vault are private but Service Bus and ACR aren't:** private endpoints for Service Bus and ACR
 need their Premium tiers (hundreds of USD per month). They stay on public endpoints that only accept Entra ID identities. See ADR-0001.
@@ -86,7 +105,7 @@ need their Premium tiers (hundreds of USD per month). They stay on public endpoi
 
 | Identity | Who | How it authenticates | What it may do |
 |---|---|---|---|
-| CI/CD identity | GitHub Actions | OIDC federation (short-lived token, no stored secret) | Push to ACR, deploy to AKS, run Terraform |
+| CI/CD identity | GitHub Actions | OIDC federation (short-lived token, no stored secret) | Read the dev resource group, push to ACR, deploy into its listed namespaces only. It **can't** change infrastructure: Terraform is applied by an operator after review |
 | Workload identity | Pods (one per app) | AKS workload identity (federated with a Kubernetes service account) | Only that app's SQL database, queue and Key Vault secrets |
 | Customer identity | Bank customers | App login (password hash in SQL, session token) | Only their own accounts and transactions |
 

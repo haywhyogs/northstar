@@ -163,6 +163,11 @@ jobs:
         run: |
           uv export --frozen --no-dev --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+      - name: Python dependency vulnerabilities, fx-rates (pip-audit)
+        working-directory: apps/fx-rates/api
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt > "$RUNNER_TEMP/fx-requirements.txt"
+          uvx pip-audit --disable-pip -r "$RUNNER_TEMP/fx-requirements.txt"
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -203,10 +208,40 @@ jobs:
           push: false
           cache-from: type=gha,scope=payments-${{ matrix.image }} # shares the deploy pipeline's layer cache
 
+  # ---------- fx-rates (Markets team): style, tests and image build ----------
+  fx-rates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/fx-rates/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: apps/fx-rates/api/uv.lock
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: Formatting
+        run: uv run ruff format --check .
+      - name: Tests (in-memory database)
+        run: uv run pytest -q
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image (not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/fx-rates/api
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=fx-rates-api # shares the deploy pipeline's layer cache
+
   # ---------- One check to require in the branch ruleset ----------
   ci-passed:
     if: always()
-    needs: [backend-unit, backend-integration, web, terraform, security, images]
+    needs: [backend-unit, backend-integration, web, terraform, security, images, fx-rates]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any CI job failed or was cancelled
