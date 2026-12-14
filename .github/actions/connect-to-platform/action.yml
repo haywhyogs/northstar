@@ -1,5 +1,4 @@
 # Shared steps for every deploy job: sign in to Azure (OIDC), read Terraform outputs, connect kubectl.
-# A "composite action": written once, reused by deploy-dev and deploy-staging.
 name: Connect to the platform
 description: Azure sign-in with OIDC, Terraform outputs (read-only), and kubectl access to the cluster
 inputs:

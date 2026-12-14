@@ -49,7 +49,7 @@ Shared pieces are the expensive engine that holds no team's data; each slice own
 
 ```mermaid
 flowchart LR
-  OP["Operator laptop<br/>kubectl port-forward"] --> WEB
+  OP["Operator<br/>kubectl port-forward"] --> WEB
   GH["GitHub Actions<br/>OIDC, no secrets"] -->|"deploy into listed namespaces only"| AKS
   GH -->|AcrPush| ACR
   subgraph RG["rg-northstar-dev · Canada Central"]

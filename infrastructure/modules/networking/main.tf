@@ -75,7 +75,7 @@ resource "azurerm_subnet_network_security_group_association" "private_endpoints"
   network_security_group_id = azurerm_network_security_group.private_endpoints.id
 }
 
-# Private DNS zones ("private phone books"). Inside this VNet, a service's normal name
+# Private DNS zones. Inside this VNet, a service's normal name
 # (e.g. sql-x.database.windows.net) resolves to its private endpoint's IP instead of the public one.
 # Zone names are fixed by Microsoft for each service.
 locals {

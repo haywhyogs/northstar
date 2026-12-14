@@ -1,7 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-An ADR is a short note that records **one important decision**: the context, what we chose, the alternatives and the consequences.
-It lets anyone (a new engineer, an auditor, a reviewer) see *why* the platform looks the way it does.
+Each record captures one significant decision: its context, the choice, the alternatives and the consequences.
 
 | # | Decision | Status |
 |---|---|---|
@@ -16,5 +15,7 @@ It lets anyone (a new engineer, an auditor, a reviewer) see *why* the platform l
 | [0009](0009-module-versioning-with-git-tags.md) | Version Terraform modules with Git tags; environments pin a tag | Accepted |
 | [0010](0010-private-endpoints-and-operator-access.md) | Private endpoints, per-workload resources, temporary operator IP access | Accepted |
 | [0011](0011-cicd-identity-oidc.md) | GitHub Actions signs in to Azure as a managed identity, through OIDC | Accepted |
+| [0012](0012-dependency-and-supply-chain-hygiene.md) | Dependency updates and supply-chain checks | Accepted |
+| [0013](0013-shared-deploy-pipeline.md) | One shared deploy pipeline; build once, promote the same image | Accepted |
 
 Template: copy [0000-template.md](0000-template.md).

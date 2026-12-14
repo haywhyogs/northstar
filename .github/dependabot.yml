@@ -1,10 +1,5 @@
-# Dependabot opens a PR when a newer version exists, so base images, libraries and actions don't silently age.
-# Each PR goes through CI like any other change, so an update that breaks something can't merge.
-#
-# Grouping: one PR per ecosystem per week for minor and patch updates (small, backwards-compatible changes),
-# instead of one PR per package. Major versions (breaking changes, e.g. React 18 -> 19) are held back here and
-# planned as their own piece of work, because they usually need code changes. Security fixes still arrive
-# immediately as Dependabot security PRs, majors included.
+# Weekly, grouped minor and patch updates per ecosystem; every update goes through CI and review.
+# Major versions are planned work and are ignored here. Security updates are not held back (ADR-0012).
 version: 2
 updates:
   - package-ecosystem: docker # base images in the Dockerfiles
@@ -18,9 +13,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # The Python version is a decision (pyproject.toml says 3.12), not a routine update. Docker tags make 3.12 -> 3.15
-      # look like a "minor" bump, which broke the backend build on 2026-12-08. Security patches still arrive as rebuilt
-      # 3.12-slim images; moving Python is planned work (pyproject, uv.lock, CI and this rule together).
+      # Python upgrades are planned work (pyproject, uv.lock and CI together); image tags make them look like minor bumps.
       - dependency-name: "python"
         update-types: ["version-update:semver-minor"]
   - package-ecosystem: uv # Python libraries (uv.lock)

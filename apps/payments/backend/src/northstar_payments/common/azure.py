@@ -2,7 +2,7 @@
 
 In AKS, workload identity puts three environment variables into the pod (AZURE_CLIENT_ID, AZURE_TENANT_ID,
 AZURE_FEDERATED_TOKEN_FILE). DefaultAzureCredential reads them and swaps the pod's Kubernetes token for an
-Entra ID token. On a laptop, the same code uses your `az login` instead. No secret is ever stored.
+Entra ID token. Locally, the same code uses the developer's `az login`. No secret is ever stored.
 """
 
 import struct

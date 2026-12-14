@@ -6,8 +6,8 @@
 #      (one name per line, e.g. jwt-signing-key), if it doesn't exist yet. No file = no secrets.
 #
 # Run from anywhere (it finds the platform folder itself), while operator_ip is set and kubectl is connected:
-#   ~/Desktop/Northstar/infrastructure/scripts/workload-setup.sh payments dev
-#   ~/Desktop/Northstar/infrastructure/scripts/workload-setup.sh payments staging
+#   infrastructure/scripts/workload-setup.sh payments dev
+#   infrastructure/scripts/workload-setup.sh payments staging
 # PLATFORM picks the Terraform folder to read (default dev), like deploy-workload.sh.
 # Needs: az (logged in as the SQL Entra admin), terraform, jq, kubectl, openssl (only with generated-secrets.txt), go-sqlcmd (`brew install sqlcmd`).
 # Secrets are never printed or written to disk.

@@ -28,14 +28,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: payments-config
-          # Ready = can serve traffic (database reachable). Until then the Service sends it nothing.
           readinessProbe:
             httpGet:
               path: /health/ready
               port: http
             periodSeconds: 10
             failureThreshold: 3
-          # Live = the process isn't stuck. If this fails, Kubernetes restarts the container.
           livenessProbe:
             httpGet:
               path: /health/live

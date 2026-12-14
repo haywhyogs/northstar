@@ -1,5 +1,4 @@
-# CI: runs on every pull request to main. The PR can only merge when "ci-passed" is green (branch ruleset).
-# Jobs run in PARALLEL, each on its own fresh runner, so total time = the slowest job, not the sum.
+# Pull request checks. "ci-passed" is the single status check required by the main branch ruleset.
 name: ci
 
 on:
@@ -8,12 +7,11 @@ on:
   push:
     branches: [main] # also on main, so main is always known-good
 
-# A new push to the same PR cancels the older, now-pointless run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Least privilege: CI only reads the code. It never gets Azure access (that's the deploy workflow, with approval).
+# CI has read-only repository access and no Azure access.
 permissions:
   contents: read
 
@@ -182,14 +180,11 @@ jobs:
           scan-type: config
           scan-ref: .
           severity: HIGH,CRITICAL
-          # Blocking: findings were triaged on 2026-11-25 (one fixed, two accepted with reasons in .trivyignore.yaml),
-          # so any NEW high or critical misconfiguration now fails the PR.
+          # Accepted findings are listed, with reasons, in .trivyignore.yaml.
           exit-code: "1"
 
   # ---------- 6. Images: both Dockerfiles must still build ----------
-  # Unit and integration tests run on the runner's own Python, so they can't catch a broken Dockerfile.
-  # 2026-12-08: Dependabot moved the base image from Python 3.12 to 3.15, every test passed, and the deploy then failed
-  # ("No interpreter found for Python ==3.12.*"). Building here (no push, no Azure) catches that in the PR.
+  # Tests run on the runner's Python, so a broken Dockerfile or base image would otherwise only fail at deploy time.
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 15

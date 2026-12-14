@@ -1,16 +1,13 @@
 # Onboarding a new application team to Northstar
 
 This guide takes a team from "we have an app" to "it runs in dev and staging, behind the same security controls as
-payments". Follow it top to bottom. Every command is run from the repository root (`~/Desktop/Northstar`) unless it
+payments". Follow it top to bottom. Every command is run from the repository root unless it
 says otherwise. In the examples, replace **`<app>`** with your app's name: lowercase letters, digits and hyphens,
 e.g. `fx-rates`.
 
 If something here is wrong or missing, that's a bug in the platform: open an issue or a PR against this guide.
 
-> **How this guide was tested:** the Markets team's `fx-rates` app was onboarded with it. Steps 1–2 were done by
-> following the guide as written, which exposed 8 gaps (unclear queue settings, hyphens vs underscores, where the
-> shared pipeline list lives, local checks before a PR, and more). All were fixed here. Steps 3–5 use the real
-> fx-rates files as the worked example.
+The Markets team's `fx-rates` app is the worked example throughout: `apps/fx-rates/` is the reference implementation.
 
 ---
 
@@ -58,9 +55,8 @@ Your app is a container. The platform expects it to:
   author, and the **`ci-passed`** check must be green. Nobody can bypass this, including admins.
 - Branch names: `feature/<short-description>` (or `fix/…`). PRs are **squash-merged**.
 - **What CI checks on every PR:** secret scan (gitleaks), Terraform format and validate, Trivy misconfiguration scan of
-  Terraform and Kubernetes files, plus the payments app's tests and image builds.
-  > Known gap: CI's *app* tests are payments-specific today. Your images are still built and scanned by the deploy
-  > pipeline before anything is pushed. To add your own tests, add a job to `.github/workflows/ci.yml` and list it under
+  Terraform and Kubernetes files, plus each app's tests and image build.
+  > Add your app's job to `.github/workflows/ci.yml` (copy the `fx-rates` job) and list it under
   > `ci-passed` → `needs`.
 - **How to read a failure:** open the PR → **Checks** → the red job → expand the red step. The last lines say what failed.
 
@@ -148,7 +144,7 @@ Why: the setup script and the pipeline find your database, identity and Key Vaul
 in this output. Without it, they fail with `No workload '<app>-dev'`. (`terraform fmt` lines up the `=` signs.)
 
 **1d. Check locally, then PR, plan, apply.** Terraform is never applied from an unreviewed branch: merge first, then plan
-and apply from `main`. First catch typos on your laptop (CI runs the same two checks and fails the PR on them):
+and apply from `main`. First run the same checks locally (CI runs the same two checks and fails the PR on them):
 
 ```bash
 cd infrastructure/environments/dev && terraform fmt && terraform init && terraform validate && cd -
@@ -183,10 +179,10 @@ This creates the namespace, gives your identity access to its database, and gene
 step 3e). It's safe to run again. It needs the same terminal as step 1d (`TF_VAR_operator_ip` set), `az login` as the SQL admin, and `kubectl` connected (`az aks get-credentials -g rg-northstar-dev -n aks-northstar-dev`).
 
 ```bash
-~/Desktop/Northstar/infrastructure/scripts/workload-setup.sh <app> dev
+infrastructure/scripts/workload-setup.sh <app> dev
 ```
 ```bash
-~/Desktop/Northstar/infrastructure/scripts/workload-setup.sh <app> staging
+infrastructure/scripts/workload-setup.sh <app> staging
 ```
 Each run ends with `Done: <app>-<env>.`
 
@@ -221,7 +217,7 @@ apps/fx-rates/kubernetes/
 
 #### 3a. Make the folders
 ```bash
-cd ~/Desktop/Northstar && mkdir -p apps/fx-rates/kubernetes/base/api apps/fx-rates/kubernetes/overlays/dev apps/fx-rates/kubernetes/overlays/staging
+mkdir -p apps/fx-rates/kubernetes/base/api apps/fx-rates/kubernetes/overlays/dev apps/fx-rates/kubernetes/overlays/staging
 ```
 
 #### 3b. `apps/fx-rates/kubernetes/base/serviceaccount.yaml`: who the pods are
@@ -230,8 +226,7 @@ cd ~/Desktop/Northstar && mkdir -p apps/fx-rates/kubernetes/base/api apps/fx-rat
   `fx-rates-<env>` may act as Azure identity `id-fx-rates-<env>`". The name **must** be your app name, or Azure won't
   trust the pods and the database login fails. The client ID is a placeholder: the overlay fills in the real one.
 ```yaml
-# The identity fx-rates pods run as inside Kubernetes. The annotation links it to the Azure identity
-# id-fx-rates-<env> (created in guide step 1). The real client ID is filled in by the overlay at deploy time.
+# Linked to the Azure identity id-fx-rates-<env> through workload identity. The overlay sets the client ID at deploy time.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -250,7 +245,6 @@ metadata:
   - `envFrom: fx-rates-config` → the settings (database address etc.) arrive as environment variables.
   - `image:` is a placeholder; the overlay replaces it with the image the pipeline built.
 ```yaml
-# The fx-rates API: one pod running the image built from apps/fx-rates/api.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -418,7 +412,7 @@ Job named `<app>-migrate`, the deploy waits for it before rolling out (see payme
 
 #### 3g. Check that it renders (catches typos before the PR)
 ```bash
-cd ~/Desktop/Northstar/apps/fx-rates/kubernetes/overlays/dev && printf 'DB_SERVER=test\nDB_NAME=test\nKEY_VAULT_URI=test\n' > platform.env && printf 'IDENTITY_CLIENT_ID=test-client-id\nAPI_IMAGE=test-image\n' > deploy.env && kubectl kustomize . | grep -E "namespace:|image:|client-id" ; cd ~/Desktop/Northstar
+cd apps/fx-rates/kubernetes/overlays/dev && printf 'DB_SERVER=test\nDB_NAME=test\nKEY_VAULT_URI=test\n' > platform.env && printf 'IDENTITY_CLIENT_ID=test-client-id\nAPI_IMAGE=test-image\n' > deploy.env && kubectl kustomize . | grep -E "namespace:|image:|client-id" ; cd -
 ```
 **Expect:** lines showing `namespace: fx-rates-dev`, `image: test-image` and `client-id: test-client-id`, no error.
 The two test files are git-ignored (the pipeline overwrites them). Repeat with `overlays/staging` (expect
@@ -464,7 +458,7 @@ jobs:
 
 **Open PR 2** with the app code, the Kubernetes files, the workflow and this guide:
 ```bash
-cd ~/Desktop/Northstar && git switch main && git pull && git switch -c feature/fx-rates-app && git add apps/fx-rates .github/workflows/deploy-fx-rates.yml docs/onboarding/README.md && git status
+git switch main && git pull && git switch -c feature/fx-rates-app && git add apps/fx-rates .github/workflows/deploy-fx-rates.yml docs/onboarding/README.md && git status
 ```
 Check the list: `apps/fx-rates/...` files, the workflow and the guide in green, and **no** `platform.env` / `deploy.env`. Then:
 ```bash
