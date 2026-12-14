@@ -1,4 +1,4 @@
-"""Renovation #1: initial schema (customers, accounts, payments, ledger_entries, outbox_messages)
+"""Initial schema (customers, accounts, payments, ledger_entries, outbox_messages)
 
 Revision ID: 0001
 Revises:

@@ -1,5 +1,4 @@
-# Local development stack for the Payments team.
-# Runs the two backing services our code needs, on your laptop, for free:
+# Local development stack for the payments app:
 #   - sqlserver  : SQL Server (stands in for Azure SQL Database)
 #   - db-init    : one-off task that creates the `northstar` database, then exits
 #   - servicebus : Microsoft's official Service Bus emulator (stands in for Azure Service Bus)
@@ -14,13 +13,11 @@ name: northstar-payments
 # Shared settings for every container built from the backend image (ADR-0003: one image, several roles).
 x-backend: &backend
   profiles: ["app"]
-  # Long-running containers restart if they crash (Kubernetes Deployments do the same automatically).
   restart: unless-stopped
   build: ./backend
   image: northstar-payments-backend:local
   env_file: .env # secrets stay in the git-ignored .env
   environment:
-    # Inside the Compose network, services reach each other by service name, not localhost.
     DB_SERVER: sqlserver
     SERVICEBUS_CONNECTION_STRING: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
   depends_on:
@@ -31,22 +28,20 @@ x-backend: &backend
 
 services:
   sqlserver:
-    # Pinned version (never just "latest") so everyone gets the same database engine.
     image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
-    # SQL Server images are built for Intel (amd64) only. On Apple Silicon, Docker Desktop runs them via Rosetta.
+    # amd64 only; runs under Rosetta on Apple Silicon.
     platform: linux/amd64
     environment:
       ACCEPT_EULA: ${ACCEPT_EULA:?Set ACCEPT_EULA in .env}
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
       MSSQL_PID: Developer # free edition, licensed for development/testing only
     ports:
-      # host:container. Bound to 127.0.0.1 so ONLY your Mac can connect, not other devices on your Wi-Fi.
+      # Loopback only: not reachable from other machines on the network.
       - "127.0.0.1:1433:1433"
     volumes:
-      # Named volume: database files survive `docker compose down` (wipe them with `down -v`).
       - sqlserver-data:/var/opt/mssql
     healthcheck:
-      # "Healthy" only once SQL Server actually answers a query, not merely when the container has started.
+      # Healthy only once SQL Server answers a query.
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"]
       interval: 10s
       timeout: 5s
@@ -54,8 +49,7 @@ services:
       start_period: 30s
 
   db-init:
-    # One-off job: create our application database if it doesn't exist, then exit.
-    # (In Kubernetes this pattern becomes a Job.)
+    # One-off: create the application database if it doesn't exist.
     image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
     platform: linux/amd64
     depends_on:
@@ -82,7 +76,7 @@ services:
       - "127.0.0.1:5672:5672" # AMQP: how our code sends/receives messages
       - "127.0.0.1:5300:5300" # management + health check API
     volumes:
-      # Our queue definition (the "payments" queue). Read at start-up only, so restart after editing.
+      # Queue definition; read at start-up only.
       - ./local/servicebus-config.json:/ServiceBus_Emulator/ConfigFiles/Config.json
 
   # ---------- Our app (profile "app"): 2 images -> 5 containers ----------
@@ -125,8 +119,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-        # nginx looks up the API's address once, at start-up. When api is recreated it gets a new address,
-        # so restart web with it. (In Kubernetes a Service has a stable address, so this isn't needed there.)
+        # nginx resolves the API address at start-up, so restart web whenever api is recreated.
         restart: true
 
 volumes:

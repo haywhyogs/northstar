@@ -1,7 +1,7 @@
 """Database: the rates table, its synthetic seed data, and a passwordless connection to Azure SQL.
 
 Settings come from environment variables (the platform fills them in):
-  DB_AUTH    entra (Azure SQL, workload identity) | local (in-memory SQLite, for tests and a laptop)
+  DB_AUTH    entra (Azure SQL, workload identity) | local (in-memory SQLite, for tests and local runs)
   DB_SERVER, DB_PORT, DB_NAME   where the database is (entra only)
 """
 

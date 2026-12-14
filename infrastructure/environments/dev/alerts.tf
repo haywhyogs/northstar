@@ -1,5 +1,4 @@
-# Alerts for dev (Day 6). Azure Monitor checks a log query on a schedule and emails the on-call person when it matches.
-# Starts here in the environment; it moves into a module once a second team (fx-rates) needs the same alerts.
+# Payments alerts for dev. Candidates for a module once other workloads need the same set.
 
 # Who gets told. One action group per environment; every alert sends to it.
 resource "azurerm_monitor_action_group" "oncall" {
@@ -30,11 +29,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_worker_down"
   window_duration      = "PT15M" # enough history to always contain the latest snapshot (Container insights reports every 5)
 
   criteria {
-    # Looks only at the LATEST snapshot. v1 counted "Running" over the whole 10-minute window, so rows from before the
-    # worker stopped kept it quiet for ~10 extra minutes (2026-11-30 test: email ~19 minutes after the stop).
-    # No data at all (agent broken, namespace empty) also returns running = 0 and fires: we want to know that too.
-    # Not "latest": Azure's KQL parser rejects it as a name ("could not be parsed at 'latest'"), most likely a reserved word.
-    # Test any change by hand first (az monitor log-analytics query); Terraform doesn't check KQL, only Azure does.
+    # Latest snapshot only, so older Running rows can't delay the alert (see the 2026-11-30 incident report).
+    # No data at all also fires. Terraform does not validate KQL: test changes with `az monitor log-analytics query`.
     query                   = <<-KQL
       let pods = KubePodInventory | where Namespace == "payments-dev";
       let lastSnapshot = toscalar(pods | summarize max(TimeGenerated));
@@ -98,11 +94,8 @@ resource "azurerm_monitor_metric_alert" "payments_dead_letters" {
 
 # "A payment has been Pending too long": the customer-impact alert. It catches stuck payments whatever the cause (worker down,
 # database or Service Bus problem, a bug), unlike the worker-down alert, which watches one component.
-# How: the API logs "payment accepted" and the worker logs "payment completed" (or "already completed"), both with the payment_id.
-# A payment accepted 10+ minutes ago with no completion line is stuck. (10 minutes, not less: logs take a few minutes to arrive,
-# and a normal payment completes in seconds.)
-# Limit: it sees the last hour of logs, so a payment stuck for over an hour drops out. Production would alert on a "pending
-# payments" metric from the database instead.
+# Matches "payment accepted" log lines with no "payment completed" line for the same payment_id after 10 minutes
+# (allowing for log ingestion delay). Limited to a one-hour window; production would use a pending-payments metric.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_pending_too_long" {
   name                = "alert-payments-dev-pending-too-long"
   display_name        = "payments-dev: payment pending over 10 minutes"
@@ -116,7 +109,6 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "payments_pending_too_
   window_duration      = "PT1H"
 
   criteria {
-    # Tested by hand first (az monitor log-analytics query) before going into Terraform.
     query                   = <<-KQL
       let logs = ContainerLogV2 | where PodNamespace == "payments-dev";
       let accepted = logs

@@ -11,4 +11,4 @@ terraform apply tfplan
 ```
 Environment-specific settings live in the `locals` block of `main.tf`; dev uses the same modules with different values.
 
-Applied only for the timeboxed staging proof (ADR-0004). Module versions may lag dev's: staging moves to a new module tag only after dev has run it.
+Not applied day to day: staging slices run on the dev platform (ADR-0004). Module versions may lag dev's: staging moves to a new module tag only after dev has run it.

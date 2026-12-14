@@ -29,7 +29,7 @@ env:
   TAG: ${{ github.sha }} # every image is tagged with the commit it was built from
 
 jobs:
-  # ---------- Is dev running? (it's destroyed between working sessions) ----------
+  # ---------- Is dev running? (torn down between sessions to control cost, ADR-0001) ----------
   platform:
     runs-on: ubuntu-latest
     timeout-minutes: 5

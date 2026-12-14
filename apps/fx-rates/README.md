@@ -1,7 +1,7 @@
 # fx-rates (Markets team)
 
-A tiny read-only API that serves **synthetic** exchange rates from its own Azure SQL database. It's the second
-workload on the Northstar platform, onboarded by following only [docs/onboarding](../../docs/onboarding/README.md).
+Publishes Northstar Bank's **synthetic** exchange rates from its own Azure SQL database, for other services to look
+up. It is the second workload on the platform, onboarded with [docs/onboarding](../../docs/onboarding/README.md).
 
 | | |
 |---|---|

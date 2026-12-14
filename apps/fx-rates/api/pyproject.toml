@@ -1,7 +1,7 @@
 [project]
 name = "fx-rates"
 version = "0.1.0"
-description = "Markets team: a tiny read-only API serving SYNTHETIC exchange rates from its own Azure SQL database"
+description = "Markets team: a read-only API serving SYNTHETIC exchange rates from its own Azure SQL database"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.163.2",

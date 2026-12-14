@@ -1,4 +1,4 @@
-"""Payments API (the 'teller'). Start: uvicorn northstar_payments.api.main:app"""
+"""Payments API. Start: uvicorn northstar_payments.api.main:app"""
 
 import logging
 import time

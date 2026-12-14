@@ -1,3 +1,2 @@
-# Who must review changes. GitHub automatically requests a review from the owner of every changed file.
-# In a larger organisation these would be teams, e.g. /infrastructure/ @org/platform-team, /apps/payments/ @org/payments-team.
+# Required reviewers per path.
 *  @iconsam876

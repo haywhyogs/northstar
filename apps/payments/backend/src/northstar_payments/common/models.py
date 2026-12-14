@@ -1,4 +1,4 @@
-"""Database tables ("the drawers in the filing cabinet").
+"""Database tables.
 
 Money is ALWAYS a whole number of cents (BIGINT): 25000 = $250.00. Never floating point.
 The most important protections are database rules, not Python code:

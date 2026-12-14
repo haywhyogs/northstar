@@ -1,4 +1,4 @@
-"""Outbox dispatcher (the 'mail runner'): outbox_messages -> Service Bus queue.
+"""Outbox dispatcher: outbox_messages -> Service Bus queue.
 
 Run: uv run python -m northstar_payments.dispatcher
 

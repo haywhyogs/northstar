@@ -1,7 +1,5 @@
-# Ops dashboard for payments-dev: an Azure Monitor Workbook (free) on the same Log Analytics data the alerts use.
-# Alerts say WHEN to look, this dashboard shows WHERE (trends and spikes), the logs explain WHY.
-# Portal: Monitor → Workbooks → "payments-dev operations" (or the resource group → the workbook).
-# If a tile shows a query error, fix its KQL here; a bad query never breaks the apply, it only breaks that tile.
+# Operations dashboard for payments-dev (Azure Monitor Workbook), on the same Log Analytics data as the alerts.
+# Portal: Monitor → Workbooks → "payments-dev operations".
 
 locals {
   workspace_id_lower = lower(module.monitoring.log_analytics_workspace_id) # workbooks expect lower-case resource IDs
@@ -100,8 +98,7 @@ resource "azurerm_application_insights_workbook" "ops" {
   resource_group_name = azurerm_resource_group.this.name
   location            = local.location
   display_name        = "payments-dev operations"
-  # "azure monitor" = listed in Monitor → Workbooks. (Set to the workspace ID, it only showed under the workspace's own
-  # Workbooks page, which is hard to find.) The queries still read the workspace, via fallbackResourceIds below.
+  # Listed under Monitor → Workbooks; each query targets the workspace explicitly below.
   source_id = "azure monitor"
   category  = "workbook"
   tags      = local.tags
@@ -134,8 +131,7 @@ resource "azurerm_application_insights_workbook" "ops" {
             query        = tile.query
             queryType    = 0 # Log Analytics
             resourceType = "microsoft.operationalinsights/workspaces"
-            # Which workspace each tile queries. Needed for a workbook listed under "azure monitor": without it every tile
-            # says "No Log Analytics workspace resources are selected" (fallbackResourceIds alone isn't enough).
+            # Required when source_id is "azure monitor"; fallbackResourceIds alone is not enough.
             crossComponentResources = [local.workspace_id_lower]
             visualization           = tile.chart
             size                    = 0

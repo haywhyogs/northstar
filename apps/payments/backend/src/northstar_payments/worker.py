@@ -1,4 +1,4 @@
-"""Payment worker (the 'back-office clerk'): Service Bus queue -> credit the recipient.
+"""Payment worker: Service Bus queue -> credit the recipient.
 
 Run: uv run python -m northstar_payments.worker
 

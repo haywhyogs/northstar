@@ -13,7 +13,7 @@ curl http://localhost:5300/health
 ```
 Stop with `docker compose down`. Add `-v` to also delete the local database files.
 
-| Local service | Stands in for (Azure) | Address from your Mac |
+| Local service | Stands in for (Azure) | Address on the host |
 |---|---|---|
 | `sqlserver` | Azure SQL Database | `localhost,1433` · database `northstar` |
 | `servicebus` | Azure Service Bus | `sb://localhost` (AMQP 5672) · queue `payments` |

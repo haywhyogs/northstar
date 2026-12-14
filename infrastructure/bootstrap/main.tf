@@ -41,7 +41,7 @@ resource "azurerm_storage_account" "tfstate" {
   shared_access_key_enabled       = false # no account keys: only Entra ID identities with an RBAC role
   default_to_oauth_authentication = true  # the Azure Portal also uses Entra ID, not keys
   local_user_enabled              = false # no SFTP/local-user logins
-  # Public endpoint stays on so the laptop and GitHub runners can reach it; access is identity-only.
+  # Public endpoint so operators and GitHub runners can reach it; access is Entra ID only.
 
   blob_properties {
     versioning_enabled = true # every write keeps the previous version: the state-recovery drill relies on this
@@ -64,9 +64,7 @@ resource "azurerm_storage_container" "tfstate" {
   container_access_type = "private"
 }
 
-# Owning the subscription doesn't allow reading blobs (that's the "data plane"). Grant it explicitly
-# to whoever runs this, so `terraform init` in the environments can use Entra ID auth.
-# The CI/CD identity gets the same role later (Day 5).
+# Subscription Owner does not include blob data access; grant it so environments can use Entra ID auth for state.
 resource "azurerm_role_assignment" "operator_blob_access" {
   scope                = azurerm_storage_account.tfstate.id
   role_definition_name = "Storage Blob Data Contributor"

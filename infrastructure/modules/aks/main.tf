@@ -46,7 +46,7 @@ resource "azurerm_kubernetes_cluster" "this" {
     outbound_type       = "loadBalancer" # nodes reach the internet (ACR, Service Bus) through the load balancer's public IP
   }
 
-  # Workload identity: pods get their own Entra ID identity, without secrets (Day 4).
+  # Workload identity: pods get their own Entra ID identity, without secrets.
   oidc_issuer_enabled       = true
   workload_identity_enabled = true
 
@@ -73,8 +73,7 @@ resource "azurerm_kubernetes_cluster" "this" {
 # data collection rule (DCR) linked to the cluster. The portal and CLI create these for you; Terraform doesn't.
 # Based on Microsoft's Terraform template for Container insights (Microsoft Learn: "Enable monitoring for AKS").
 locals {
-  # A plain true/false that Terraform knows while planning. Testing the workspace ID instead fails on a fresh build:
-  # the workspace doesn't exist yet, so its ID is "known after apply" and `count` can't be decided (v1.2.0 bug).
+  # A plan-time boolean: the workspace ID is unknown on a fresh build, so it can't drive `count`.
   container_insights = var.container_insights_enabled
 
   # Cost-optimised: no legacy ContainerLog table (ContainerLogV2 replaces it), and samples every 5 minutes.
@@ -100,9 +99,7 @@ resource "azurerm_monitor_data_collection_rule" "container_insights" {
   description         = "Container insights for aks-${var.name}"
   tags                = var.tags
 
-  # Create the rule only after the cluster (5+ minutes). On a fresh build, a rule created seconds after its brand-new
-  # workspace is rejected with "InvalidPayload: Data collection rule is invalid" (seen on 2026-11-26 and 2026-11-30);
-  # by the time the cluster exists, the workspace is ready.
+  # Created after the cluster: a rule created right after a new workspace is rejected ("InvalidPayload").
   depends_on = [azurerm_kubernetes_cluster.this]
 
   destinations {
@@ -134,7 +131,7 @@ resource "azurerm_monitor_data_collection_rule" "container_insights" {
   }
 }
 
-# Links the rule to the cluster. Without this, the agent runs but collects nothing (what we saw on 2026-11-25).
+# Links the rule to the cluster. Without it, the agent runs but collects nothing.
 resource "azurerm_monitor_data_collection_rule_association" "container_insights" {
   count                   = local.container_insights ? 1 : 0
   name                    = "ContainerInsightsExtension" # the name Azure expects for this association

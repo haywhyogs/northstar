@@ -1,7 +1,7 @@
 """Configuration, read from environment variables (and a local .env file when present).
 
 The same code runs everywhere; only the environment variables change:
-  - Your Mac:   values come from apps/payments/.env (git-ignored)
+  - Locally:    values come from apps/payments/.env (git-ignored)
   - Kubernetes: values come from a ConfigMap, and there is NO password at all (Entra ID auth via AKS workload identity)
 """
 

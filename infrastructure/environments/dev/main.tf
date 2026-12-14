@@ -104,8 +104,7 @@ module "aks" {
   subnet_id           = module.networking.aks_subnet_id
   acr_id              = module.registry.id
   vm_size             = "Standard_D2as_v7" # stated explicitly: each environment shows its size
-  # Two nodes: AKS system pods + Container insights agents reserve ~1.65 of the first node's 1.9 usable CPUs, which left
-  # no room for both payments slices (2026-11-26: migration pod Pending, "Insufficient cpu"). Also survives one node failing.
+  # Two nodes: system pods and monitoring agents use most of one node's CPU, and the cluster survives one node failing.
   node_count       = 2
   admin_object_ids = [data.azurerm_client_config.current.object_id] # production: an Entra ID group
   # Container insights: send pod logs, node and pod metrics to the shared workspace (capped by its daily quota).
@@ -174,7 +173,7 @@ module "fx_rates" {
   queues                     = []
 }
 
-# The fx_rates team's staging slice: same cluster and servers, its own namespace, identity, database, and
+# The fx-rates team's staging slice: same cluster and servers, its own namespace, identity, database, and
 # Key Vault (ADR-0004). Deploying here needs the reviewer's approval in GitHub.
 module "fx_rates_staging" {
   source = "git::https://github.com/haywhyogs/northstar.git//infrastructure/modules/workload?ref=modules/workload/v1.1.0"
