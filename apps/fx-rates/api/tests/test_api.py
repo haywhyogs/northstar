@@ -28,6 +28,17 @@ def test_one_rate_is_marked_synthetic():
     assert body["synthetic"] is True
 
 
+def test_inverse_of_a_published_pair():
+    body = client.get("/rates/CAD/USD").json()
+    assert body["rate"] == "0.729927"  # 1 / 1.37, six decimal places
+    assert body["source"] == "inverse"
+
+
+def test_rates_from_one_base_include_inverses():
+    quotes = {r["quote"]: r["source"] for r in client.get("/rates?base=CAD").json()}
+    assert quotes == {"USD": "inverse", "EUR": "inverse", "GBP": "inverse"}
+
+
 def test_unknown_pair_is_404():
     assert client.get("/rates/USD/XYZ").status_code == 404
 

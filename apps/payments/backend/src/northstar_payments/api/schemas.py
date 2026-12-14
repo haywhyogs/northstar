@@ -33,6 +33,7 @@ class TransactionItem(BaseModel):
     direction: Literal["debit", "credit"]
     amount_cents: int
     amount: str
+    currency: str  # of this account
     counterparty_account_number: str
     payment_status: str
     created_at: datetime
@@ -49,8 +50,33 @@ class PaymentResponse(BaseModel):
     amount_cents: int
     amount: str
     currency: str
+    receive_amount_cents: int
+    receive_amount: str
+    receive_currency: str
+    fx_rate: str | None  # None for same-currency payments
     from_account_number: str
     to_account_number: str
     correlation_id: str
     created_at: datetime
     completed_at: datetime | None
+
+
+class FxRateItem(BaseModel):
+    currency: str
+    rate: str  # 1 unit of the base currency = `rate` units of this currency
+    as_of: str
+
+
+class FxRatesResponse(BaseModel):
+    base: str
+    rates: list[FxRateItem]
+    synthetic: bool = True
+
+
+class FxQuoteResponse(BaseModel):
+    send_amount_cents: int
+    send_currency: str
+    receive_amount_cents: int
+    receive_currency: str
+    rate: str | None  # None when both accounts use the same currency
+    as_of: str | None

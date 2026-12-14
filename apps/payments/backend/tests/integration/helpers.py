@@ -26,7 +26,7 @@ class Person:
     account_number: str
 
 
-def make_customer() -> Person:
+def make_customer(currency: str = "CAD") -> Person:
     with Session(get_engine()) as session, session.begin():
         customer = Customer(
             email=f"test-{uuid.uuid4().hex[:12]}@northstar.test",
@@ -38,6 +38,7 @@ def make_customer() -> Person:
         account = Account(
             customer_id=customer.id,
             account_number=f"T{random.randrange(10**10, 10**11)}",  # 'T' prefix: never clashes with seed 'NS'
+            currency=currency,
             opening_balance_cents=OPENING_CENTS,
             balance_cents=OPENING_CENTS,
         )

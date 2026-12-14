@@ -11,6 +11,7 @@ Keep this file in sync with the migrations in migrations/versions/.
 import enum
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CHAR,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     Unicode,
     UnicodeText,
     UniqueConstraint,
@@ -87,6 +89,7 @@ class Payment(Base):
     __table_args__ = (
         CheckConstraint("amount_cents > 0", name="amount_positive"),
         CheckConstraint("from_account_id <> to_account_id", name="different_accounts"),
+        CheckConstraint("credit_amount_cents > 0", name="credit_amount_positive"),
         CheckConstraint("status IN ('pending', 'processing', 'completed', 'failed')", name="status_valid"),
         # Guard #1: a double-clicked "Send" carries the same key, so the second insert is refused.
         UniqueConstraint("from_account_id", "idempotency_key", name="uq_payments_sender_idempotency_key"),
@@ -97,6 +100,11 @@ class Payment(Base):
     to_account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
     amount_cents: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(CHAR(3), server_default=text("'CAD'"))
+    # What the recipient receives, in their account's currency. Equal to amount/currency for same-currency
+    # payments; for cross-currency payments the rate is fixed when the payment is accepted (ADR-0014).
+    credit_amount_cents: Mapped[int] = mapped_column(BigInteger)
+    credit_currency: Mapped[str] = mapped_column(CHAR(3))
+    fx_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     status: Mapped[str] = mapped_column(Unicode(20), index=True, default=PaymentStatus.PENDING)
     idempotency_key: Mapped[str] = mapped_column(Unicode(64))
     correlation_id: Mapped[str] = mapped_column(Unicode(64))  # follows the payment API -> queue -> worker

@@ -129,10 +129,13 @@ erDiagram
       nvarchar password_hash }
     accounts { uuid id PK
       nvarchar account_number UK
+      char currency "CAD|USD"
       bigint opening_balance_cents
       bigint balance_cents "CHECK >= 0" }
     payments { uuid id PK
-      bigint amount_cents "CHECK > 0"
+      bigint amount_cents "CHECK > 0, sender currency"
+      bigint credit_amount_cents "recipient currency"
+      decimal fx_rate "NULL = same currency"
       nvarchar status "pending|processing|completed|failed"
       nvarchar idempotency_key "UNIQUE per sender"
       nvarchar correlation_id }
@@ -156,21 +159,25 @@ erDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor A as Customer A
-    participant API as API (teller)
+    actor A as Customer A (CAD)
+    participant API as Payments API
+    participant FX as fx-rates (Markets team)
     participant DB as Azure SQL (ledger)
-    participant D as Dispatcher (mail runner)
-    participant SB as Service Bus (post office)
-    participant W as Worker (clerk)
+    participant D as Outbox dispatcher
+    participant SB as Service Bus
+    participant W as Payment worker
 
-    A->>API: Send $250 to Customer B
-    API->>DB: ONE transaction: payment (pending) + debit A + outbox row
-    API-->>A: "Payment pending"
+    A->>API: Send 1,000.00 CAD to Customer B (USD account)
+    API->>FX: GET /rates/CAD/USD (only when currencies differ; 2 s timeout)
+    FX-->>API: 0.729927
+    API->>DB: ONE transaction: payment (pending, rate + 729.93 USD locked) + debit A + outbox row
+    API-->>A: "Pending: they receive 729.93 USD"
     D->>DB: Read unsent outbox rows
     D->>SB: Publish message (payment id, correlation id)
     D->>DB: Mark outbox row sent
-    SB->>W: Deliver (may happen more than once!)
-    W->>DB: ONE transaction: already processed? skip. Otherwise credit B + mark completed
+    SB->>W: Deliver (at least once)
+    W->>DB: ONE transaction: already processed? skip. Otherwise credit B the locked amount + mark completed
     W->>SB: Complete message
+    Note over API,FX: fx-rates down → cross-currency payments refused (503), same-currency payments unaffected.
     Note over SB,W: Worker down → messages wait in the queue, payment stays pending.<br/>Repeated failures → dead-letter queue.
 ```

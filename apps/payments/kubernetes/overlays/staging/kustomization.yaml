@@ -16,6 +16,9 @@ configMapGenerator:
     behavior: merge
     envs:
       - platform.env
+    literals:
+      # The Markets team's rates API in the same environment (cross-namespace Service DNS name).
+      - FX_RATES_URL=http://fx-rates-api.fx-rates-staging.svc.cluster.local:8000
   # Deploy-time values used below only: the identity's client ID and the image references
   - name: payments-deploy
     envs:

@@ -11,6 +11,7 @@ export type Transaction = {
   payment_id: string;
   direction: "debit" | "credit";
   amount_cents: number;
+  currency: string;
   counterparty_account_number: string;
   payment_status: string;
   created_at: string;
@@ -20,8 +21,26 @@ export type Payment = {
   payment_id: string;
   status: string;
   amount_cents: number;
+  currency: string;
+  receive_amount_cents: number;
+  receive_currency: string;
+  fx_rate: string | null;
   to_account_number: string;
   correlation_id: string;
+};
+
+export type FxRates = {
+  base: string;
+  rates: { currency: string; rate: string; as_of: string }[];
+};
+
+export type Quote = {
+  send_amount_cents: number;
+  send_currency: string;
+  receive_amount_cents: number;
+  receive_currency: string;
+  rate: string | null;
+  as_of: string | null;
 };
 
 export class ApiError extends Error {
@@ -70,6 +89,12 @@ export const api = {
     call<{ access_token: string }>("/auth/login", { method: "POST", body: { email, password } }),
   account: (token: string) => call<Account>("/accounts/me", { token }),
   transactions: (token: string) => call<Transaction[]>("/accounts/me/transactions?limit=20", { token }),
+  rates: (token: string) => call<FxRates>("/fx/rates", { token }),
+  quote: (token: string, toAccountNumber: string, amountCents: number) =>
+    call<Quote>(
+      `/fx/quote?${new URLSearchParams({ to_account_number: toAccountNumber, amount_cents: String(amountCents) })}`,
+      { token },
+    ),
   // The idempotency key identifies ONE "Send" action. Sending it again can never create a second payment.
   pay: (token: string, idempotencyKey: string, toAccountNumber: string, amountCents: number) =>
     call<Payment>("/payments", {

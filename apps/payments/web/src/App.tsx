@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Account, ApiError, api, money, toCents, Transaction } from "./api";
+import { Account, ApiError, api, FxRates, money, Quote, toCents, Transaction } from "./api";
 
 export default function App() {
   // The login token lives only in memory: refreshing the page signs you out (nothing stored in the browser).
@@ -84,6 +84,7 @@ function Login({ notice, onSignedIn }: { notice: string | null; onSignedIn: (tok
         </button>
         <p className="hint">
           Demo customers: <code>customer0001@northstar.test</code> to <code>customer0300@northstar.test</code>.
+          Every fourth customer (0004, 0008, …) holds a USD account; the rest hold CAD.
         </p>
       </form>
     </main>
@@ -142,7 +143,9 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
         {error && <p className="error">{error}</p>}
       </section>
 
-      <SendMoney token={token} onSent={load} onError={handleError} />
+      <SendMoney token={token} currency={account?.currency ?? "CAD"} onSent={load} onError={handleError} />
+
+      <ExchangeRates token={token} />
 
       <section className="card wide">
         <div className="row">
@@ -165,7 +168,7 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
                 <div className="right">
                   <span className={t.direction === "debit" ? "out" : "in"}>
                     {t.direction === "debit" ? "−" : "+"}
-                    {money(t.amount_cents)}
+                    {money(t.amount_cents, t.currency)}
                   </span>
                   <span className={`status ${t.payment_status}`}>{t.payment_status}</span>
                 </div>
@@ -178,12 +181,83 @@ function Dashboard({ token, onExpired }: { token: string; onExpired: () => void 
   );
 }
 
+function ExchangeRates({ token }: { token: string }) {
+  const [rates, setRates] = useState<FxRates | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [amount, setAmount] = useState("1000");
+  const [target, setTarget] = useState("USD");
+
+  useEffect(() => {
+    api
+      .rates(token)
+      .then(({ data }) => {
+        setRates(data);
+        setProblem(null);
+      })
+      .catch((e) => setProblem(e instanceof ApiError ? e.message : "Exchange rates are unavailable right now."));
+  }, [token]);
+
+  const selected = rates?.rates.find((r) => r.currency === target) ?? rates?.rates[0];
+  const cents = toCents(amount);
+  const converted = selected && cents !== null ? (cents / 100) * Number(selected.rate) : null;
+
+  return (
+    <section className="card wide">
+      <div className="row">
+        <h2>Today's exchange rates</h2>
+        <span className="badge">Markets team · synthetic rates</span>
+      </div>
+      {problem && <p className="error">{problem} Payments in your own currency still work.</p>}
+      {!rates && !problem && <p className="muted">Loading…</p>}
+      {rates && (
+        <div className="fx">
+          <table className="rates">
+            <tbody>
+              {rates.rates.map((r) => (
+                <tr key={r.currency}>
+                  <td>1 {rates.base}</td>
+                  <td>=</td>
+                  <td className="num">
+                    {Number(r.rate).toFixed(4)} {r.currency}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="converter">
+            <label>
+              You send ({rates.base})
+              <input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} />
+            </label>
+            <label>
+              They receive
+              <select value={selected?.currency} onChange={(e) => setTarget(e.target.value)}>
+                {rates.rates.map((r) => (
+                  <option key={r.currency}>{r.currency}</option>
+                ))}
+              </select>
+            </label>
+            <p className="amount small-amount">
+              {converted === null || !selected
+                ? "—"
+                : converted.toLocaleString("en-CA", { style: "currency", currency: selected.currency })}
+            </p>
+            <p className="hint">Indicative. The rate is fixed when you send a payment.</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SendMoney({
   token,
+  currency,
   onSent,
   onError,
 }: {
   token: string;
+  currency: string;
   onSent: () => void;
   onError: (e: unknown) => void;
 }) {
@@ -195,8 +269,28 @@ function SendMoney({
   // One key per "Send" action. Kept if the request fails, so retrying the SAME payment can't charge twice.
   const keyRef = useRef<string | null>(null);
 
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteProblem, setQuoteProblem] = useState<string | null>(null);
+
   const cents = toCents(amount);
   const ready = to.trim().length > 0 && cents !== null && !busy;
+
+  // Live preview of what the recipient receives, once the details stop changing for a moment.
+  useEffect(() => {
+    setQuote(null);
+    setQuoteProblem(null);
+    const recipient = to.trim();
+    if (!recipient || cents === null) return;
+    const id = setTimeout(() => {
+      api
+        .quote(token, recipient, cents)
+        .then(({ data }) => setQuote(data))
+        .catch((e) => {
+          if (e instanceof ApiError && e.status !== 401) setQuoteProblem(e.message);
+        });
+    }, 400);
+    return () => clearTimeout(id);
+  }, [token, to, cents]);
 
   function edited(update: () => void) {
     keyRef.current = null; // different details = a different payment = a new key
@@ -213,7 +307,13 @@ function SendMoney({
     setProblem(null);
     try {
       const { data } = await api.pay(token, keyRef.current, to.trim(), cents);
-      setMessage(`${money(data.amount_cents)} to ${data.to_account_number} is ${data.status}.`);
+      const received =
+        data.receive_currency === data.currency
+          ? ""
+          : ` (they receive ${money(data.receive_amount_cents, data.receive_currency)} at ${data.fx_rate})`;
+      setMessage(
+        `${money(data.amount_cents, data.currency)} to ${data.to_account_number}${received} is ${data.status}.`,
+      );
       keyRef.current = null;
       setTo("");
       setAmount("");
@@ -261,7 +361,7 @@ function SendMoney({
         <input value={to} placeholder="e.g. NS0000000002" onChange={(e) => edited(() => setTo(e.target.value))} />
       </label>
       <label>
-        Amount (CAD)
+        Amount ({currency})
         <input
           value={amount}
           inputMode="decimal"
@@ -270,6 +370,16 @@ function SendMoney({
         />
       </label>
       {amount && cents === null && <p className="error">Enter an amount like 250 or 250.00</p>}
+      {quote && quote.rate && (
+        <p className="info">
+          They receive <strong>{money(quote.receive_amount_cents, quote.receive_currency)}</strong> at 1{" "}
+          {quote.send_currency} = {quote.rate} {quote.receive_currency}
+        </p>
+      )}
+      {quote && !quote.rate && (
+        <p className="hint">Same currency: they receive {money(quote.receive_amount_cents, quote.receive_currency)}.</p>
+      )}
+      {quoteProblem && <p className="error">{quoteProblem}</p>}
       {problem && <p className="error">{problem}</p>}
       {message && <p className="success">{message}</p>}
       <button className="primary" disabled={!ready}>

@@ -1,4 +1,6 @@
-"""Seed synthetic demo customers, each with one account holding $1,000.00.
+"""Seed synthetic demo customers, each with one account holding 1,000.00.
+
+Every fourth customer (customer0004, customer0008, ...) has a USD account; the rest are CAD.
 
 Run from apps/payments/backend:   uv run python -m northstar_payments.seed --customers 300
 
@@ -17,7 +19,7 @@ from northstar_payments.common.db import get_engine
 from northstar_payments.common.models import Account, Customer
 from northstar_payments.common.security import hash_password
 
-OPENING_BALANCE_CENTS = 100_000  # $1,000.00 stored as whole cents
+OPENING_BALANCE_CENTS = 100_000  # 1,000.00 stored as whole cents
 
 FIRST = ["Ada", "Ben", "Chioma", "Dev", "Elena", "Femi", "Grace", "Hiro", "Ines", "Jamal", "Kemi", "Liam"]
 LAST = ["Adeyemi", "Brown", "Chen", "Dubois", "Evans", "Fofana", "Garcia", "Hassan", "Ito", "Jones"]
@@ -52,6 +54,7 @@ def main() -> None:
                 Account(
                     customer_id=customer.id,
                     account_number=f"NS{i:010d}",
+                    currency="USD" if i % 4 == 0 else "CAD",
                     opening_balance_cents=OPENING_BALANCE_CENTS,
                     balance_cents=OPENING_BALANCE_CENTS,
                 )

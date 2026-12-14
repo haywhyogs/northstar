@@ -55,6 +55,7 @@ def my_transactions(
             direction=entry.entry_type,
             amount_cents=entry.amount_cents,
             amount=format_cents(entry.amount_cents),
+            currency=account.currency,
             counterparty_account_number=counterparty_number,
             payment_status=payment_status,
             created_at=entry.created_at,

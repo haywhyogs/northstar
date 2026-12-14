@@ -46,6 +46,7 @@ rates = Table(
 # SYNTHETIC values for a demo. Not market data; never use them for anything real.
 SEED_RATES: dict[tuple[str, str], str] = {
     ("USD", "CAD"): "1.370000",
+    ("EUR", "CAD"): "1.490000",
     ("USD", "EUR"): "0.920000",
     ("USD", "GBP"): "0.790000",
     ("USD", "JPY"): "151.200000",
