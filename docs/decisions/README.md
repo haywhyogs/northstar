@@ -17,5 +17,6 @@ Each record captures one significant decision: its context, the choice, the alte
 | [0011](0011-cicd-identity-oidc.md) | GitHub Actions signs in to Azure as a managed identity, through OIDC | Accepted |
 | [0012](0012-dependency-and-supply-chain-hygiene.md) | Dependency updates and supply-chain checks | Accepted |
 | [0013](0013-shared-deploy-pipeline.md) | One shared deploy pipeline; build once, promote the same image | Accepted |
+| [0014](0014-cross-currency-payments-and-fx-dependency.md) | Cross-currency payments depend on fx-rates; the rate is fixed at acceptance | Accepted |
 
 Template: copy [0000-template.md](0000-template.md).

@@ -57,13 +57,16 @@ def process_payment(session: Session, payment_id: uuid.UUID) -> str:
             payment_id=payment.id,
             account_id=payment.to_account_id,
             entry_type=EntryType.CREDIT.value,
-            amount_cents=payment.amount_cents,
+            amount_cents=payment.credit_amount_cents,  # in the recipient's currency
         )
     )
     session.execute(
         update(Account)
         .where(Account.id == payment.to_account_id)
-        .values(balance_cents=Account.balance_cents + payment.amount_cents, updated_at=func.sysutcdatetime())
+        .values(
+            balance_cents=Account.balance_cents + payment.credit_amount_cents,
+            updated_at=func.sysutcdatetime(),
+        )
         .execution_options(synchronize_session=False)
     )
     payment.status = PaymentStatus.COMPLETED.value

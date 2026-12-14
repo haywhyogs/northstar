@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     dispatcher_batch_size: int = 20
     dispatcher_idle_seconds: float = 1.0
 
+    # The Markets team's fx-rates API, e.g. http://fx-rates-api.fx-rates-dev.svc.cluster.local:8000.
+    # Unset: cross-currency payments are refused; same-currency payments are unaffected.
+    fx_rates_url: str | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

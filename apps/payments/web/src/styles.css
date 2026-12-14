@@ -60,3 +60,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .status.pending, .status.processing { background: #fff4e0; color: var(--amber); }
 .status.completed { background: #e6f6ec; color: var(--green); }
 .status.failed { background: #fde8e7; color: var(--red); }
+
+select { font: inherit; color: var(--text); padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.fx { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+@media (max-width: 720px) { .fx { grid-template-columns: 1fr; } }
+.rates { border-collapse: collapse; width: 100%; }
+.rates td { padding: 8px 6px; border-top: 1px solid var(--border); }
+.rates tr:first-child td { border-top: none; }
+.rates .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.converter { display: flex; flex-direction: column; gap: 10px; }
+.small-amount { font-size: 1.6rem; }

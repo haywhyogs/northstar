@@ -11,12 +11,17 @@ Northstar Bank's application teams each built their own infrastructure, pipeline
 monitoring. The result was inconsistent environments, duplicated effort, security gaps and painful operations.
 
 The platform gives every team the same paved road: request a slice of the platform with one Terraform block, ship
-through one pipeline, and get the same security and monitoring controls by default. Two teams run on it today:
+through one pipeline, and get the same security and monitoring controls by default. Two teams run on it today, and
+one depends on the other at runtime:
 
 | Team | Workload | What it demonstrates |
 |---|---|---|
-| Payments (money movement) | `apps/payments`: React web, Python API, outbox dispatcher, worker, Azure SQL, Service Bus | Reliability: a payment is never lost or doubled, even when the worker fails |
+| Payments (money movement) | `apps/payments`: React web, Python API, outbox dispatcher, worker, Azure SQL, Service Bus. Customers send money between CAD and USD accounts | Reliability: a payment is never lost or doubled, even when the worker fails |
 | Markets | `apps/fx-rates`: API publishing the bank's synthetic exchange rates from its own database | Reuse: a second team onboarded through the [onboarding guide](docs/onboarding/README.md) with no platform changes |
+
+When a customer sends money to an account in another currency, the payments backend gets the rate from fx-rates,
+shows the customer what the recipient will receive, and locks that rate on the payment. If fx-rates is down, only
+cross-currency payments are refused; everything else keeps working ([ADR-0014](docs/decisions/0014-cross-currency-payments-and-fx-dependency.md)).
 
 ## Architecture
 
@@ -43,6 +48,7 @@ flowchart LR
   TF --> AZ
   D --> AKS
   S --> AKS
+  P -->|"rates (in-cluster)"| F
   P --> SQL
   F --> SQL
   P --> SB
@@ -66,6 +72,7 @@ Every significant decision is recorded as an [Architecture Decision Record](docs
 | One reusable deploy pipeline; build once, promote the same image by commit SHA | Every team gets the same scan, gates and smoke tests; staging runs exactly what dev tested | Teams adopt the platform's pipeline rather than writing their own | [0013](docs/decisions/0013-shared-deploy-pipeline.md) |
 | Dependabot with grouped weekly updates; Trivy and gitleaks blocking in CI; risk acceptances expire | Dependencies don't silently age, and exceptions can't be forgotten | Weekly review effort; major upgrades are planned work | [0012](docs/decisions/0012-dependency-and-supply-chain-hygiene.md) |
 | Transactional outbox and idempotency for payments | Correctness comes from database transactions, not from "exactly once" messaging | More moving parts (dispatcher, outbox table) | [0002](docs/decisions/0002-transactional-outbox-and-idempotency.md) |
+| Payments calls fx-rates server-side and locks the rate on the payment; fx-rates outage refuses only cross-currency payments | Customers receive exactly what they were shown, and one team's outage has a small blast radius | A runtime dependency between teams that needs its own alerting and availability target | [0014](docs/decisions/0014-cross-currency-payments-and-fx-dependency.md) |
 | Terraform modules versioned with Git tags; remote state in Azure Storage with Entra ID auth | Environments upgrade deliberately; no state on laptops or access keys | Module changes need a release step | [0008](docs/decisions/0008-terraform-remote-state.md), [0009](docs/decisions/0009-module-versioning-with-git-tags.md) |
 
 ## What's built
@@ -116,4 +123,5 @@ What a production version would add:
 - Ingress with TLS and a web application firewall.
 - Multiple replicas, pod disruption budgets and autoscaling; progressive delivery (canary or blue-green).
 - The shared pipeline published for cross-repository use, so teams can keep their own repositories.
-- Alerts and dashboards for every workload, not only payments.
+- Alerts and dashboards for every workload, not only payments, and an availability target for fx-rates.
+- A NetworkPolicy so only payments can reach fx-rates.

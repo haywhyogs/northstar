@@ -1,7 +1,8 @@
 """fx-rates API. Start: uvicorn fx_rates.main:app --host 0.0.0.0 --port 8000
 
-GET /rates                 every synthetic rate
-GET /rates/{base}/{quote}  one rate, e.g. /rates/USD/CAD
+GET /rates                 every stored synthetic rate
+GET /rates?base=CAD        every rate from one currency, including inverses of stored pairs
+GET /rates/{base}/{quote}  one rate, e.g. /rates/CAD/USD (stored, or the inverse of a stored pair)
 GET /health/live           the process is running
 GET /health/ready          the database is reachable (and the table exists)
 """
@@ -13,8 +14,9 @@ import sys
 import time
 import uuid
 from contextvars import ContextVar
+from decimal import ROUND_HALF_EVEN, Decimal
 
-from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 
 from fx_rates.db import ensure_schema, get_engine, rates
@@ -74,14 +76,30 @@ async def correlation_and_access_log(request: Request, call_next) -> Response:
         correlation_id_var.reset(token)
 
 
-def _as_dict(row) -> dict[str, object]:
+RATE_PLACES = Decimal("0.000001")
+
+
+def _answer(base: str, quote: str, rate: Decimal, as_of, source: str) -> dict[str, object]:
     return {
-        "base": row.base,
-        "quote": row.quote,
-        "rate": str(row.rate),
-        "as_of": row.as_of.isoformat(),
-        "synthetic": True,  # say it on every answer: this is demo data
+        "base": base,
+        "quote": quote,
+        "rate": str(rate.quantize(RATE_PLACES, rounding=ROUND_HALF_EVEN)),
+        "as_of": as_of.isoformat(),
+        "source": source,  # "published", or "inverse" of a published pair
+        "synthetic": True,
     }
+
+
+def _rates_from(rows, base: str) -> dict[str, dict[str, object]]:
+    """Every rate from `base`: published pairs first, then inverses of pairs quoted in `base`."""
+    found: dict[str, dict[str, object]] = {}
+    for row in rows:
+        if row.base == base:
+            found[row.quote] = _answer(base, row.quote, Decimal(row.rate), row.as_of, "published")
+    for row in rows:
+        if row.quote == base and row.base not in found:
+            found[row.base] = _answer(base, row.base, 1 / Decimal(row.rate), row.as_of, "inverse")
+    return found
 
 
 @app.get("/health/live", tags=["health"])
@@ -100,23 +118,26 @@ def ready(response: Response) -> dict[str, str]:
         return {"status": "database unavailable"}
 
 
-@app.get("/rates", tags=["rates"])
-def list_rates() -> list[dict[str, object]]:
+def _all_rows():
     ensure_schema()
     with get_engine().connect() as conn:
-        rows = conn.execute(select(rates).order_by(rates.c.base, rates.c.quote)).all()
-    return [_as_dict(r) for r in rows]
+        return conn.execute(select(rates).order_by(rates.c.base, rates.c.quote)).all()
+
+
+@app.get("/rates", tags=["rates"])
+def list_rates(
+    base: str | None = Query(default=None, min_length=3, max_length=3),
+) -> list[dict[str, object]]:
+    rows = _all_rows()
+    if base is None:
+        return [_answer(r.base, r.quote, Decimal(r.rate), r.as_of, "published") for r in rows]
+    return sorted(_rates_from(rows, base.upper()).values(), key=lambda r: str(r["quote"]))
 
 
 @app.get("/rates/{base}/{quote}", tags=["rates"])
 def get_rate(base: str, quote: str) -> dict[str, object]:
-    ensure_schema()
-    with get_engine().connect() as conn:
-        row = conn.execute(
-            select(rates).where(rates.c.base == base.upper(), rates.c.quote == quote.upper())
-        ).first()
-    if row is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, f"No synthetic rate for {base.upper()}/{quote.upper()}"
-        )
-    return _as_dict(row)
+    base, quote = base.upper(), quote.upper()
+    found = _rates_from(_all_rows(), base).get(quote)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No synthetic rate for {base}/{quote}")
+    return found

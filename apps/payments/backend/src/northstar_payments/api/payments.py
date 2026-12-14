@@ -2,6 +2,10 @@
 
 One database transaction writes: the payment (pending) + the sender's debit + the outbox message.
 Either all three are saved, or none are.
+
+Cross-currency payments (sender and recipient accounts in different currencies) fetch the rate from fx-rates
+before the transaction and store it on the payment, so the worker credits exactly what the customer was shown
+(ADR-0014). If fx-rates is unavailable, only cross-currency payments are refused.
 """
 
 import json
@@ -16,6 +20,7 @@ from sqlalchemy.orm import Session
 from northstar_payments.api.auth import current_customer_id
 from northstar_payments.api.deps import format_cents, get_own_account, get_session
 from northstar_payments.api.schemas import PaymentRequest, PaymentResponse
+from northstar_payments.common import fx
 from northstar_payments.common.logging import correlation_id_var
 from northstar_payments.common.models import (
     Account,
@@ -46,12 +51,29 @@ def _to_response(session: Session, payment: Payment) -> PaymentResponse:
         amount_cents=payment.amount_cents,
         amount=format_cents(payment.amount_cents),
         currency=payment.currency,
+        receive_amount_cents=payment.credit_amount_cents,
+        receive_amount=format_cents(payment.credit_amount_cents),
+        receive_currency=payment.credit_currency,
+        fx_rate=None if payment.fx_rate is None else str(payment.fx_rate),
         from_account_number=numbers[payment.from_account_id],
         to_account_number=numbers[payment.to_account_id],
         correlation_id=payment.correlation_id,
         created_at=payment.created_at,
         completed_at=payment.completed_at,
     )
+
+
+def locked_rate(base: str, quote: str) -> fx.FxRate:
+    """The rate for a cross-currency payment, or a clear error. Same-currency payments never get here."""
+    try:
+        return fx.get_rate(base, quote)
+    except fx.FxRateNotFound as error:
+        raise HTTPException(422, f"Payments from {base} to {quote} are not supported") from error
+    except fx.FxUnavailable as error:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Exchange rates are unavailable right now. Payments in the same currency still work.",
+        ) from error
 
 
 def _find_by_key(session: Session, sender_id: uuid.UUID, idempotency_key: str) -> Payment | None:
@@ -96,11 +118,22 @@ def create_payment(
     if recipient.id == sender.id:
         raise HTTPException(422, "Cannot send money to your own account")
 
+    credit_cents, rate = body.amount_cents, None
+    if recipient.currency != sender.currency:
+        rate = locked_rate(sender.currency, recipient.currency).rate
+        credit_cents = fx.convert_cents(body.amount_cents, rate)
+        if credit_cents <= 0:
+            raise HTTPException(422, "Amount is too small to convert")
+
     payment = Payment(
         id=uuid.uuid4(),
         from_account_id=sender.id,
         to_account_id=recipient.id,
         amount_cents=body.amount_cents,
+        currency=sender.currency,
+        credit_amount_cents=credit_cents,
+        credit_currency=recipient.currency,
+        fx_rate=rate,
         status=PaymentStatus.PENDING.value,
         idempotency_key=idempotency_key,
         correlation_id=correlation_id_var.get() or str(uuid.uuid4()),
@@ -153,7 +186,15 @@ def create_payment(
     logger.info(
         "payment accepted",
         extra={
-            "fields": {"payment_id": str(payment.id), "amount_cents": body.amount_cents, "status": "pending"}
+            "fields": {
+                "payment_id": str(payment.id),
+                "amount_cents": body.amount_cents,
+                "currency": sender.currency,
+                "credit_amount_cents": credit_cents,
+                "credit_currency": recipient.currency,
+                "fx_rate": None if rate is None else str(rate),
+                "status": "pending",
+            }
         },
     )
     session.refresh(payment)

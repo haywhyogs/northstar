@@ -4,7 +4,8 @@
 #   - servicebus : Microsoft's official Service Bus emulator (stands in for Azure Service Bus)
 #
 # Usage (from apps/payments/):  docker compose up -d   ·   docker compose ps   ·   docker compose down
-# Whole app in containers too (our 2 images):  docker compose --profile app up -d --build
+# Whole app in containers too (payments images plus the Markets team's fx-rates API):
+#   docker compose --profile app up -d --build
 # Secrets come from .env (git-ignored). Copy .env.example to .env first.
 # Emulator setup follows: https://learn.microsoft.com/azure/service-bus-messaging/test-locally-with-service-bus-emulator
 
@@ -20,6 +21,7 @@ x-backend: &backend
   environment:
     DB_SERVER: sqlserver
     SERVICEBUS_CONNECTION_STRING: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+    FX_RATES_URL: http://fx-rates:8000
   depends_on:
     migrate:
       condition: service_completed_successfully
@@ -106,6 +108,16 @@ services:
   worker:
     <<: *backend
     command: ["python", "-m", "northstar_payments.worker"]
+
+  fx-rates:
+    profiles: ["app"]
+    restart: unless-stopped
+    build: ../fx-rates/api
+    image: fx-rates-api:local
+    environment:
+      DB_AUTH: local # in-memory rates; no database needed locally
+    ports:
+      - "127.0.0.1:8001:8000"
 
   web:
     profiles: ["app"]

@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Request, Response, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from northstar_payments.api import accounts, auth, payments
+from northstar_payments.api import accounts, auth, fx, payments
 from northstar_payments.api.deps import get_session
 from northstar_payments.common.config import get_settings
 from northstar_payments.common.logging import configure_logging, correlation_id_var
@@ -20,6 +20,7 @@ app = FastAPI(title="Northstar Payments API", version="0.1.0")
 app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(payments.router)
+app.include_router(fx.router)
 
 
 @app.middleware("http")
