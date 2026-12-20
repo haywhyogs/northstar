@@ -17,7 +17,7 @@ one depends on the other at runtime:
 | Team | Workload | What it demonstrates |
 |---|---|---|
 | Payments (money movement) | `apps/payments`: React web, Python API, outbox dispatcher, worker, Azure SQL, Service Bus. Customers send money between CAD and USD accounts | Reliability: a payment is never lost or doubled, even when the worker fails |
-| Markets | `apps/fx-rates`: API publishing the bank's synthetic exchange rates from its own database | Reuse: a second team onboarded through the [onboarding guide](docs/onboarding/README.md) with no platform changes |
+| Markets | `apps/fx-rates`: API publishing the bank's synthetic exchange rates from its own database | Reuse: a second team onboarded through the [onboarding guide](docs/onboarding/README.md) and the platform's [onboarding runbook](docs/runbooks/onboard-a-team.md), without changing any shared module |
 
 When a customer sends money to an account in another currency, the payments backend gets the rate from fx-rates,
 shows the customer what the recipient will receive, and locks that rate on the payment. If fx-rates is down, only
@@ -67,7 +67,7 @@ Every significant decision is recorded as an [Architecture Decision Record](docs
 | Dev and staging only, both on one platform; no production environment | Proves promotion and approval gates within a ~$10 budget | Staging shares infrastructure with dev; `environments/staging` defines a separate platform from the same modules but is not applied | [0004](docs/decisions/0004-environment-strategy.md) |
 | Platform destroyed after every working session, rebuilt from code | Keeps cost near zero and proves the platform is fully reproducible | No always-on environment; rebuild takes ~15 minutes | [0001](docs/decisions/0001-budget-constrained-azure-design.md) |
 | Independent reviewer account; no bypass on `main`, including for the owner | GitHub blocks self-approval, so every merge and staging deployment carries a recorded second approval | One person controls both accounts in this portfolio setting | [0006](docs/decisions/0006-source-control-and-review-model.md) |
-| Passwordless everywhere: GitHub → Azure via OIDC, pods → Azure via workload identity | No secret to store, rotate or leak | More setup (federated credentials per environment) | [0011](docs/decisions/0011-cicd-identity-oidc.md) |
+| Passwordless everywhere: GitHub → Azure via OIDC, pods → Azure via workload identity | No secret to store, rotate or leak | Sign-in depends on Entra ID; a mismatched federated credential fails with a less obvious error than a wrong password | [0011](docs/decisions/0011-cicd-identity-oidc.md) |
 | Private endpoints for SQL and Key Vault; Service Bus and ACR public with Entra ID only | Data stores are unreachable from the internet | Private Service Bus and ACR need Premium tiers, outside the budget | [0010](docs/decisions/0010-private-endpoints-and-operator-access.md) |
 | One reusable deploy pipeline; build once, promote the same image by commit SHA | Every team gets the same scan, gates and smoke tests; staging runs exactly what dev tested | Teams adopt the platform's pipeline rather than writing their own | [0013](docs/decisions/0013-shared-deploy-pipeline.md) |
 | Dependabot with grouped weekly updates; Trivy and gitleaks blocking in CI; risk acceptances expire | Dependencies don't silently age, and exceptions can't be forgotten | Weekly review effort; major upgrades are planned work | [0012](docs/decisions/0012-dependency-and-supply-chain-hygiene.md) |
