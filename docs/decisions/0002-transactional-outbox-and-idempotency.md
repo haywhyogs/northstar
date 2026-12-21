@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-09
-- **Decided by:** Project owner
 
 ## Context
 A transfer touches two systems: the **database** (balances) and the **message queue** (Service Bus).

@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-10
-- **Decided by:** Project owner
 
 ## Context
 The brief requires genuine, independent pull-request review and a manual approval before the production-like deployment.

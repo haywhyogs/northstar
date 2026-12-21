@@ -1,4 +1,4 @@
-"""Customer login and token verification (ADR-0007)."""
+"""Customer login and token verification."""
 
 import logging
 import uuid

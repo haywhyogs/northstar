@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-21
-- **Decided by:** Platform engineer (repository owner)
 
 ## Context
 Terraform records what it manages in a state file. Shared environments need that state stored centrally, protected,

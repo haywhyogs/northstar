@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-10
-- **Decided by:** Project owner
 
 ## Context
 The brief asks for `dev` and `staging` environments, with staging as the production-like one that needs approval.

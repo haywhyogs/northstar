@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-25
-- **Decided by:** Project owner
 
 ## Context
 Base images, Python and npm libraries and GitHub Actions all age. Unpatched dependencies are one of the most common

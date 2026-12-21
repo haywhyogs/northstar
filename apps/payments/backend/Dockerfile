@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Payments backend: ONE image, three processes (ADR-0003). The start command picks the role:
+# Payments backend: ONE image, three processes. The start command picks the role:
 #   API (default):  uvicorn northstar_payments.api.main:app ...
 #   dispatcher:     python -m northstar_payments.dispatcher
 #   worker:         python -m northstar_payments.worker

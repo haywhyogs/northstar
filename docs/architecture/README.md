@@ -1,47 +1,6 @@
 # Architecture
 
-> Living document. Diagrams use Mermaid, which GitHub renders automatically.
-
-## 1. The four layers and the end-to-end journey
-
-```mermaid
-flowchart TB
-  subgraph L1["1 · Developer workflow"]
-    ENG["Platform/app engineer<br/>(main GitHub account)"] -->|feature branch| PR[Pull request]
-    REV["Independent reviewer<br/>(second GitHub account)"] -->|approves| PR
-  end
-
-  subgraph L2["2 · Delivery platform: GitHub Actions"]
-    CHK["CI checks (parallel)<br/>tests · terraform fmt/validate · scans · image builds"] --> BLD["Build image once<br/>tag = commit SHA"]
-    BLD --> PUSH[Push to ACR]
-    PUSH --> DEV["Deploy to *-dev<br/>+ smoke tests"]
-    DEV --> GATE{{"Manual approval<br/>(reviewer)"}}
-    GATE --> STG["Deploy same image to *-staging<br/>+ smoke tests"]
-  end
-
-  subgraph L3["3 · Azure foundation"]
-    OIDC["Entra ID<br/>OIDC federation"]
-    AKS[AKS cluster]
-    ACR[(Container Registry)]
-  end
-
-  subgraph L4["4 · Workloads and operations"]
-    APP["payments: web · api · worker<br/>fx-rates: api"]
-    MON["Container insights · Log Analytics<br/>3 alerts · ops workbook"]
-  end
-
-  TF["Terraform plan → review → apply<br/>(operator, after merge)"]
-  PR --> CHK
-  PR -. infra changes .-> TF
-  TF --> AKS
-  L2 -. "no stored secrets" .-> OIDC
-  PUSH --> ACR
-  STG --> AKS
-  AKS --> APP
-  APP --> MON
-```
-
-## 2. Azure foundation (budget version: ADR-0001, ADR-0004)
+## 1. Azure foundation
 
 One platform is applied (the `dev` folder). It hosts **four slices**: payments and fx-rates, each in dev and staging.
 Shared pieces are the expensive engine that holds no team's data; each slice owns its identity, database, Key Vault
@@ -99,9 +58,9 @@ flowchart LR
 | AKS cluster and nodes, VNet + private DNS, SQL **server**, Service Bus **namespace**, ACR, Log Analytics, the deploy pipeline | Kubernetes namespace, managed identity (workload identity), **database**, queues (optional), **Key Vault** |
 
 **Why SQL and Key Vault are private but Service Bus and ACR aren't:** private endpoints for Service Bus and ACR
-need their Premium tiers (hundreds of USD per month). They stay on public endpoints that only accept Entra ID identities. See ADR-0001.
+need their Premium tiers (hundreds of USD per month). They stay on public endpoints that only accept Entra ID identities.
 
-## 3. Three separate identities
+## 2. Three separate identities
 
 | Identity | Who | How it authenticates | What it may do |
 |---|---|---|---|
@@ -111,7 +70,7 @@ need their Premium tiers (hundreds of USD per month). They stay on public endpoi
 
 A compromised pipeline can't read customer data. A compromised pod can't change infrastructure. A customer can't see another customer's account.
 
-## 4. Payments data model
+## 3. Payments data model
 
 Money is stored as whole **cents** (`BIGINT`). Source: `apps/payments/backend/migrations/versions/`.
 
@@ -153,31 +112,3 @@ erDiagram
 | `uq_payments_sender_idempotency_key` | **Double-click** creating two payments and two debits |
 | `uq_ledger_entries_payment_entry_type` | **Duplicate Service Bus message** crediting twice |
 | Reconciliation: `opening + credits − debits = balance` | Silent drift between the ledger and balances |
-
-## 5. Payment flow (the reliability scenario)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor A as Customer A (CAD)
-    participant API as Payments API
-    participant FX as fx-rates (Markets team)
-    participant DB as Azure SQL (ledger)
-    participant D as Outbox dispatcher
-    participant SB as Service Bus
-    participant W as Payment worker
-
-    A->>API: Send 1,000.00 CAD to Customer B (USD account)
-    API->>FX: GET /rates/CAD/USD (only when currencies differ; 2 s timeout)
-    FX-->>API: 0.729927
-    API->>DB: ONE transaction: payment (pending, rate + 729.93 USD locked) + debit A + outbox row
-    API-->>A: "Pending: they receive 729.93 USD"
-    D->>DB: Read unsent outbox rows
-    D->>SB: Publish message (payment id, correlation id)
-    D->>DB: Mark outbox row sent
-    SB->>W: Deliver (at least once)
-    W->>DB: ONE transaction: already processed? skip. Otherwise credit B the locked amount + mark completed
-    W->>SB: Complete message
-    Note over API,FX: fx-rates down → cross-currency payments refused (503), same-currency payments unaffected.
-    Note over SB,W: Worker down → messages wait in the queue, payment stays pending.<br/>Repeated failures → dead-letter queue.
-```

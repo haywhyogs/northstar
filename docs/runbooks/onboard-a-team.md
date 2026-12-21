@@ -79,7 +79,7 @@ Creates the namespace, grants the identity access to its database and generates 
 infrastructure/scripts/workload-setup.sh <app> dev
 infrastructure/scripts/workload-setup.sh <app> staging
 ```
-Each run ends with `Done: <app>-<env>.` Repeat after every rebuild of dev (see [dev session](dev-session.md)).
+Each run ends with `Done: <app>-<env>.` Repeat after every rebuild of dev.
 
 ## 3. Alerts (optional, on request)
 
