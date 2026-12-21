@@ -11,7 +11,7 @@
 
 name: northstar-payments
 
-# Shared settings for every container built from the backend image (ADR-0003: one image, several roles).
+# Shared settings for every container built from the backend image (one image, several roles).
 x-backend: &backend
   profiles: ["app"]
   restart: unless-stopped

@@ -56,7 +56,7 @@ flowchart LR
   AKS -.-> MON
 ```
 
-Detail: [architecture](docs/architecture/README.md) (network, identities, data model, payment flow).
+Detail: [architecture](docs/architecture/README.md) (network, identities, data model).
 
 ## Key decisions and trade-offs
 Every significant decision is recorded as an [Architecture Decision Record](docs/decisions/README.md).
@@ -65,7 +65,7 @@ Every significant decision is recorded as an [Architecture Decision Record](docs
 |---|---|---|---|
 | One shared AKS cluster; teams isolated by namespace, identity, database and Key Vault | Shares the expensive compute while keeping each team's data, secrets and permissions separate | Weaker isolation than cluster-per-team; production would separate prod from non-prod clusters | [0004](docs/decisions/0004-environment-strategy.md), [0010](docs/decisions/0010-private-endpoints-and-operator-access.md) |
 | Dev and staging only, both on one platform; no production environment | Proves promotion and approval gates within a ~$10 budget | Staging shares infrastructure with dev; `environments/staging` defines a separate platform from the same modules but is not applied | [0004](docs/decisions/0004-environment-strategy.md) |
-| Platform destroyed after every working session, rebuilt from code | Keeps cost near zero and proves the platform is fully reproducible | No always-on environment; rebuild takes ~15 minutes | [0001](docs/decisions/0001-budget-constrained-azure-design.md) |
+| Platform destroyed after every working session, rebuilt from code | Keeps cost near zero and proves the platform is fully reproducible | No always-on environment; rebuild takes ~15 minutes | [0004](docs/decisions/0004-environment-strategy.md) |
 | Independent reviewer account; no bypass on `main`, including for the owner | GitHub blocks self-approval, so every merge and staging deployment carries a recorded second approval | One person controls both accounts in this portfolio setting | [0006](docs/decisions/0006-source-control-and-review-model.md) |
 | Passwordless everywhere: GitHub → Azure via OIDC, pods → Azure via workload identity | No secret to store, rotate or leak | Sign-in depends on Entra ID; a mismatched federated credential fails with a less obvious error than a wrong password | [0011](docs/decisions/0011-cicd-identity-oidc.md) |
 | Private endpoints for SQL and Key Vault; Service Bus and ACR public with Entra ID only | Data stores are unreachable from the internet | Private Service Bus and ACR need Premium tiers, outside the budget | [0010](docs/decisions/0010-private-endpoints-and-operator-access.md) |
@@ -112,7 +112,7 @@ Payments runs locally with Docker Compose (SQL Server and the Service Bus emulat
 
 ## Cost
 About **$10 in total**. Free tiers first (Azure SQL free offer, Basic tiers); the cluster is destroyed after every
-session and rebuilt from code. See [ADR-0001](docs/decisions/0001-budget-constrained-azure-design.md).
+session and rebuilt from code.
 
 ## Production gaps
 What a production version would add:

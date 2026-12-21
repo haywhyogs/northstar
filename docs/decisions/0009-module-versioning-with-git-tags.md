@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-22
-- **Decided by:** Platform engineer (repository owner)
 
 ## Context
 Environments referenced modules by folder path (`../../modules/networking`), so any module change reached every environment on its

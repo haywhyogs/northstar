@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     # Local demo only: the shared login password for seeded synthetic customers (stored hashed).
     demo_customer_password: SecretStr | None = None
 
-    # Customer login tokens (ADR-0007). Locally from .env; in Azure from Key Vault via workload identity.
+    # Customer login tokens. Locally from .env; in Azure from Key Vault via workload identity.
     jwt_signing_key: SecretStr | None = None
     # Azure only: e.g. https://kv-payments-dev-xxxxx.vault.azure.net/ . The key is read from secret "jwt-signing-key".
     key_vault_uri: str | None = None

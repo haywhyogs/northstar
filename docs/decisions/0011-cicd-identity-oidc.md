@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-23
-- **Decided by:** Platform engineer (repository owner)
 
 ## Context
 The deploy pipeline must push images to ACR and deploy to AKS. It must not hold any stored secret, and a job

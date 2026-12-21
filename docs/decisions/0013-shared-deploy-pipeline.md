@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
-- **Decided by:** Project owner
 
 ## Context
 With a second team onboarding, copying the payments deploy workflow would give each team its own version of the

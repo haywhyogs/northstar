@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-13
-- **Decided by:** Project owner
 
 ## Context
 Northstar Bank customers hold CAD or USD accounts. A payment between accounts in different currencies needs an

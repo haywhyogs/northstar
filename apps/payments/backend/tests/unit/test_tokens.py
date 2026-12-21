@@ -1,4 +1,4 @@
-"""Login tokens (ADR-0007): accepted only when signed by us, unexpired and from our issuer."""
+"""Login tokens: accepted only when signed by us, unexpired and from our issuer."""
 
 import uuid
 from datetime import UTC, datetime, timedelta

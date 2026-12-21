@@ -5,7 +5,7 @@ resource "azurerm_container_registry" "this" {
   name                = var.name
   resource_group_name = var.resource_group_name
   location            = var.location
-  sku                 = "Basic" # Private endpoints need Premium (ADR-0001)
+  sku                 = "Basic" # Private endpoints need Premium
   admin_enabled       = false
   tags                = var.tags
 }

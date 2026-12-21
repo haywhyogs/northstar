@@ -43,7 +43,7 @@ Developer test page (not for customers): http://127.0.0.1:8000/docs
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /auth/login` | Email + password → 15-minute bearer token (ADR-0007) |
+| `POST /auth/login` | Email + password → 15-minute bearer token |
 | `GET /accounts/me` | Own balance |
 | `GET /accounts/me/transactions` | Own ledger history, newest first |
 | `POST /payments` | Send money. Requires an `Idempotency-Key` header; repeating it returns the original payment (200) instead of paying twice |
@@ -59,7 +59,7 @@ Every response carries an `X-Correlation-ID` header, and every log line is JSON 
 uv run python -m northstar_payments.dispatcher   # outbox -> Service Bus
 uv run python -m northstar_payments.worker       # Service Bus -> credit recipient, mark completed
 ```
-Stop either with Ctrl+C (it finishes the current message first). Same image as the API, different start command (ADR-0003).
+Stop either with Ctrl+C (it finishes the current message first). Same image as the API, different start command.
 
 ## Tests (from `backend/`)
 ```bash

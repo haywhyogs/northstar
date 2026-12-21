@@ -2,13 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-22
-- **Decided by:** Platform engineer (repository owner)
 
 ## Context
 Azure SQL (customer data) and Key Vault (secrets) must not be reachable from the internet. Only pods in AKS need them.
 Two one-off setup tasks still need a human: granting a workload's identity access to its database (a SQL command),
 and storing the workload's JWT signing key in its Key Vault. There is no network path from a laptop into the VNet
-(no VPN, no self-hosted runners) within the budget (ADR-0001).
+(no VPN, no self-hosted runners) within the budget (about $10 total).
 
 ## Decision
 - **Private endpoints** for the SQL server and every workload Key Vault, in the private endpoint subnet, with private DNS zones
